@@ -1,6 +1,8 @@
 package types_test
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/nyaruka/goflow/envs"
@@ -146,6 +148,23 @@ func TestXLazyObject(t *testing.T) {
 
 	asJSON, _ := types.ToXJSON(object)
 	assert.Equal(t, types.NewXText(`{"bar":123,"foo":"abc","zed":false}`), asJSON)
+}
+
+func TestXObjectConcurrentInit(t *testing.T) {
+	props := map[string]types.XValue{"__default__": types.XBooleanFalse}
+	for i := range 100 {
+		props[fmt.Sprintf("p%d", i)] = types.NewXNumberFromInt(i)
+	}
+	object := types.NewXObject(props)
+
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Go(func() {
+			assert.False(t, object.Truthy())
+			assert.Equal(t, 100, object.Count())
+		})
+	}
+	wg.Wait()
 }
 
 func TestToXObject(t *testing.T) {
