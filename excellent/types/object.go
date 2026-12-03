@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/goflow/envs"
@@ -29,6 +30,7 @@ type XObject struct {
 	def    XValue
 	props  map[string]XValue
 	source func() map[string]XValue
+	init   sync.Once // objects like test results are package globals shared across goroutines
 
 	marshalDefault    bool
 	marshalDeprecated bool
@@ -223,7 +225,7 @@ func (x *XObject) hasDefault() bool {
 }
 
 func (x *XObject) ensureInitialized() {
-	if x.props == nil {
+	x.init.Do(func() {
 		props := x.source()
 
 		x.def = x
@@ -235,7 +237,7 @@ func (x *XObject) ensureInitialized() {
 				x.props[p] = v
 			}
 		}
-	}
+	})
 }
 
 // XObjectEmpty is the empty empty
