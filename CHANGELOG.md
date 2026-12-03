@@ -1,3 +1,6 @@
+## v0.304.3 (2026-12-03)
+ * Make XObject lazy initialization safe for concurrent use
+
 ## v0.304.2 (2026-11-26)
  * Reject non-integer id values and unknown sort keys as query errors (#1658)
 
