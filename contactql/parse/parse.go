@@ -52,9 +52,9 @@ func Query(env envs.Environment, text string, resolver contactql.Resolver) (*con
 
 	errListener := &errorListener{}
 	input := antlr.NewInputStream(text)
-	lexer := gen.NewContactQLLexer(input)
+	lexer := gen.NewContactQLGalopLexer(input)
 	stream := antlr.NewCommonTokenStream(lexer, 0)
-	p := gen.NewContactQLParser(stream)
+	p := gen.NewContactQLGalopParser(stream)
 	p.RemoveErrorListeners()
 	p.AddErrorListener(errListener)
 	tree := p.Parse()
