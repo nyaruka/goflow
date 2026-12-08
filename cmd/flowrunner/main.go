@@ -154,7 +154,7 @@ func RunFlow(eng flows.Engine, assetsPath string, flowUUID assets.FlowUUID, init
 	var call *core.Call
 
 	if initialMsg != "" {
-		msg := events.NewMsgReceived(createMessage(contact, initialMsg), "")
+		msg := events.NewMsgReceived(createMessage(contact, initialMsg), "", "")
 		repro.Trigger = triggers.NewBuilder(flow.Reference(false)).MsgReceived(msg).Build()
 
 		printEvents([]events.Event{msg}, out)
@@ -195,7 +195,7 @@ func RunFlow(eng flows.Engine, assetsPath string, flowUUID assets.FlowUUID, init
 			status := core.DialStatus(strings.TrimSpace(text[5:]))
 			resume = resumes.NewDial(events.NewDialEnded(core.NewDial(status, 10)))
 		} else {
-			msg := events.NewMsgReceived(createMessage(contact, scanner.Text()), "")
+			msg := events.NewMsgReceived(createMessage(contact, scanner.Text()), "", "")
 			resume = resumes.NewMsg(msg)
 
 			printEvents([]events.Event{msg}, out)

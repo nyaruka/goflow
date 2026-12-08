@@ -289,6 +289,7 @@ func TestEventMarshaling(t *testing.T) {
 						"http://example.com/hi.mp3",
 						"eng",
 					),
+					"0198ce92-ff2f-7b07-b158-b21ab168ebba",
 				)
 			},
 			`ivr_created`,
@@ -317,6 +318,7 @@ func TestEventMarshaling(t *testing.T) {
 						nil,
 					),
 					"",
+					"",
 				)
 			},
 			`msg_received`,
@@ -333,6 +335,7 @@ func TestEventMarshaling(t *testing.T) {
 						nil,
 					),
 					"7481888c-07dd-47dc-bf22-ef7448696ffe",
+					"0198ce92-ff2f-7b07-b158-b21ab168ebba",
 				)
 			},
 			`msg_received_rich`,

@@ -706,7 +706,7 @@ func (b *SessionBuilder) Build() (flows.SessionAssets, flows.Session, flows.Spri
 	var trigger flows.Trigger
 	if b.triggerMsg != "" {
 		msg := core.NewMsgIn(urns.URN("tel:+12065550100"), nil, b.triggerMsg, nil, "SMS1234", nil)
-		trigger = triggers.NewBuilder(flow.Reference(false)).MsgReceived(events.NewMsgReceived(msg, "")).Build()
+		trigger = triggers.NewBuilder(flow.Reference(false)).MsgReceived(events.NewMsgReceived(msg, "", "")).Build()
 	} else {
 		trigger = triggers.NewBuilder(flow.Reference(false)).Manual().Build()
 	}
@@ -743,7 +743,7 @@ func ResumeSession(session flows.Session, sa flows.SessionAssets, msgText string
 
 	msg := core.NewMsgIn(urns.NilURN, nil, msgText, nil, "", nil)
 
-	sprint, err := session.Resume(ctx, resumes.NewMsg(events.NewMsgReceived(msg, "")))
+	sprint, err := session.Resume(ctx, resumes.NewMsg(events.NewMsgReceived(msg, "", "")))
 
 	return session, sprint, err
 }

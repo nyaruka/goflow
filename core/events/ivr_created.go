@@ -9,7 +9,8 @@ func init() {
 // TypeIVRCreated is a constant for IVR created events
 const TypeIVRCreated string = "ivr_created"
 
-// IVRCreated events are created when an action wants to send an IVR response to the current contact.
+// IVRCreated events are created when an action wants to send an IVR response to the current contact, and reference
+// the call it's spoken in.
 //
 //	{
 //	  "uuid": "0197b335-6ded-79a4-95a6-3af85b57f108",
@@ -22,20 +23,23 @@ const TypeIVRCreated string = "ivr_created"
 //	    "text": "hi there",
 //	    "attachments": ["audio:https://s3.amazon.com/mybucket/attachment.m4a"],
 //	    "locale": "eng-US"
-//	  }
+//	  },
+//	  "call_uuid": "0198ce92-ff2f-7b07-b158-b21ab168ebba"
 //	}
 //
 // @event ivr_created
 type IVRCreated struct {
 	BaseEvent
 
-	Msg *core.MsgOut `json:"msg" validate:"required"`
+	Msg      *core.MsgOut  `json:"msg" validate:"required"`
+	CallUUID core.CallUUID `json:"call_uuid,omitempty" validate:"omitempty,uuid"`
 }
 
 // NewIVRCreated creates a new IVR created event
-func NewIVRCreated(msg *core.MsgOut) *IVRCreated {
+func NewIVRCreated(msg *core.MsgOut, callUUID core.CallUUID) *IVRCreated {
 	return &IVRCreated{
 		BaseEvent: NewBaseEvent(TypeIVRCreated),
 		Msg:       msg,
+		CallUUID:  callUUID,
 	}
 }

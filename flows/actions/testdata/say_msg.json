@@ -61,7 +61,8 @@
                         "audio:http://uploads.temba.io/welcome.m4a"
                     ],
                     "locale": "eng-US"
-                }
+                },
+                "call_uuid": "01978a2f-ad9a-7f2e-ad44-6e7547078cec"
             }
         ],
         "locals_after": {},
@@ -106,7 +107,8 @@
                     },
                     "text": "Hi there Ryan Lewis",
                     "locale": "eng-US"
-                }
+                },
+                "call_uuid": "01978a2f-ad9a-7f2e-ad44-6e7547078cec"
             }
         ],
         "locals_after": {},
@@ -166,7 +168,8 @@
                         "audio:http://uploads.temba.io/bienvenido.m4a"
                     ],
                     "locale": "spa-US"
-                }
+                },
+                "call_uuid": "01978a2f-ad9a-7f2e-ad44-6e7547078cec"
             }
         ],
         "locals_after": {},

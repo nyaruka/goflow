@@ -100,7 +100,8 @@
                         "audio:http://uploads.temba.io/welcome/5d76d86b-3bb9-4d5a-b822-c9d86f5d8e4f.m4a"
                     ],
                     "locale": "eng-US"
-                }
+                },
+                "call_uuid": "01978a2f-ad9a-7f2e-ad44-6e7547078cec"
             }
         ],
         "locals_after": {},
@@ -156,7 +157,8 @@
                         "audio:http://uploads.temba.io/bienvenido/5d76d86b-3bb9-4d5a-b822-c9d86f5d8e4f.m4a"
                     ],
                     "locale": "spa-US"
-                }
+                },
+                "call_uuid": "01978a2f-ad9a-7f2e-ad44-6e7547078cec"
             }
         ],
         "locals_after": {},

@@ -374,7 +374,7 @@ func TestMaxSprintsPerSession(t *testing.T) {
 	numResumes := 0
 	for {
 		msg := core.NewMsgIn("tel:+593979123456", nil, "Teal", nil, "SMS1234", nil)
-		resume := resumes.NewMsg(events.NewMsgReceived(msg, ""))
+		resume := resumes.NewMsg(events.NewMsgReceived(msg, "", ""))
 		numResumes++
 
 		_, err := session.Resume(ctx, resume)
@@ -396,7 +396,7 @@ func TestMaxRunsPerSession(t *testing.T) {
 	numResumes := 0
 	for {
 		msg := core.NewMsgIn("tel:+593979123456", nil, "name", nil, "SMS1234", nil)
-		resume := resumes.NewMsg(events.NewMsgReceived(msg, ""))
+		resume := resumes.NewMsg(events.NewMsgReceived(msg, "", ""))
 		numResumes++
 
 		_, err := session.Resume(ctx, resume)
