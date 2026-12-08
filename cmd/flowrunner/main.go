@@ -179,6 +179,12 @@ func RunFlow(eng flows.Engine, assetsPath string, flowUUID assets.FlowUUID, init
 	printEvents(sprint.Events(), out)
 	scanner := bufio.NewScanner(in)
 
+	// input to a voice flow is received during its call
+	var callUUID core.CallUUID
+	if call != nil {
+		callUUID = call.UUID()
+	}
+
 	for session.Status() == flows.SessionStatusWaiting {
 
 		// ask for input
@@ -195,7 +201,7 @@ func RunFlow(eng flows.Engine, assetsPath string, flowUUID assets.FlowUUID, init
 			status := core.DialStatus(strings.TrimSpace(text[5:]))
 			resume = resumes.NewDial(events.NewDialEnded(core.NewDial(status, 10)))
 		} else {
-			msg := events.NewMsgReceived(createMessage(contact, scanner.Text()), "", "")
+			msg := events.NewMsgReceived(createMessage(contact, scanner.Text()), "", callUUID)
 			resume = resumes.NewMsg(msg)
 
 			printEvents([]events.Event{msg}, out)
