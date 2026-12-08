@@ -1,3 +1,7 @@
+## v0.305.0 (2026-12-08)
+ * Add call_uuid to msg_received and ivr_created events and set it on input to a voice flow in flowrunner
+ * Let Code Review run on PRs opened by the Roost agents
+
 ## v0.304.3 (2026-12-03)
  * Make XObject lazy initialization safe for concurrent use
 
