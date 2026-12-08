@@ -279,7 +279,7 @@ func TestTriggerMarshaling(t *testing.T) {
 		},
 		{
 			triggers.NewBuilder(flow).
-				MsgReceived(events.NewMsgReceived(core.NewMsgIn(urns.URN("tel:+12345550102"), channel, "Hi there", nil, "SMS1234", nil), "")).
+				MsgReceived(events.NewMsgReceived(core.NewMsgIn(urns.URN("tel:+12345550102"), channel, "Hi there", nil, "SMS1234", nil), "", "")).
 				WithMatch(triggers.NewKeywordMatch(triggers.KeywordMatchTypeFirstWord, "hi")).
 				Build(),
 			"msg",

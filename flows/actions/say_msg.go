@@ -68,7 +68,7 @@ func (a *SayMsg) Execute(ctx context.Context, run flows.Run, step flows.Step, lo
 	call := run.Session().Call()
 
 	msg := core.NewIVRMsgOut(call.URN(), call.Channel().Reference(), evaluatedText, localizedAudioURL, currentLocale(run, textLang))
-	log(events.NewIVRCreated(msg))
+	log(events.NewIVRCreated(msg, call.UUID()))
 
 	return nil
 }

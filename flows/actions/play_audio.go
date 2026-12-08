@@ -63,7 +63,7 @@ func (a *PlayAudio) Execute(ctx context.Context, run flows.Run, step flows.Step,
 
 	// if we have an audio URL, turn it into a message
 	msg := core.NewIVRMsgOut(call.URN(), call.Channel().Reference(), "", evaluatedAudioURL, currentLocale(run, urlLang))
-	log(events.NewIVRCreated(msg))
+	log(events.NewIVRCreated(msg, call.UUID()))
 
 	return nil
 }

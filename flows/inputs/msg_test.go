@@ -35,7 +35,7 @@ func TestMsgInput(t *testing.T) {
 		},
 		"ext12345",
 		json.RawMessage(`{"service": "checkup", "count": 2}`),
-	), "")
+	), "", "")
 
 	input := inputs.NewMsg(session.Assets(), msgEvt)
 	assert.Equal(t, "msg", input.Type())
@@ -68,7 +68,7 @@ func TestMsgInput(t *testing.T) {
 		nil,
 		"",
 		nil,
-	), "")
+	), "", "")
 	noPayloadInput := inputs.NewMsg(session.Assets(), noPayloadEvt)
 	noPayloadContext, _ := core.Context(env, noPayloadInput).(*types.XObject)
 	payload, _ := noPayloadContext.Get("payload")

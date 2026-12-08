@@ -224,7 +224,7 @@ func testActionType(t *testing.T, assetsJSON []byte, typeName string) {
 				"",
 				nil,
 			)
-			trigger = triggers.NewBuilder(flow.Reference(false)).MsgReceived(events.NewMsgReceived(msg, "")).Build()
+			trigger = triggers.NewBuilder(flow.Reference(false)).MsgReceived(events.NewMsgReceived(msg, "", "")).Build()
 		}
 
 		// create an engine instance
@@ -1044,7 +1044,7 @@ func TestStartSessionLoopProtectionWithInput(t *testing.T) {
 		}
 
 		if session.Status() == flows.SessionStatusWaiting {
-			resume := resumes.NewMsg(events.NewMsgReceived(core.NewMsgIn(urns.NilURN, nil, "Hi there", nil, "SMS1234", nil), ""))
+			resume := resumes.NewMsg(events.NewMsgReceived(core.NewMsgIn(urns.NilURN, nil, "Hi there", nil, "SMS1234", nil), "", ""))
 			sprint, err = session.Resume(ctx, resume)
 			require.NoError(t, err)
 		}
