@@ -28,6 +28,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:set_contact_field": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -62,6 +63,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:set_contact_field": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -155,6 +157,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:set_contact_field": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -231,6 +234,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:set_contact_field": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -314,6 +318,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:set_contact_field": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -360,6 +365,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:set_contact_field": 1,
                 "languages": 0,
                 "nodes": 1
             },

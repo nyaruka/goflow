@@ -25,6 +25,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:say_msg": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -75,6 +76,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:say_msg": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -120,6 +122,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:say_msg": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -183,6 +186,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:say_msg": 1,
                 "languages": 1,
                 "nodes": 1
             },

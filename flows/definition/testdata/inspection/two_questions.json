@@ -1,7 +1,12 @@
 {
     "counts": {
+        "action:call_webhook": 1,
+        "action:send_msg": 3,
+        "action:set_contact_language": 1,
         "languages": 1,
-        "nodes": 3
+        "nodes": 3,
+        "router:switch": 2,
+        "wait:msg": 2
     },
     "dependencies": [],
     "locals": [],

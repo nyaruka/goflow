@@ -50,7 +50,8 @@
         "inspection": {
             "counts": {
                 "languages": 0,
-                "nodes": 1
+                "nodes": 1,
+                "router:random": 1
             },
             "dependencies": [],
             "locals": [],

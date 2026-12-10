@@ -1,5 +1,6 @@
 {
     "counts": {
+        "action:send_msg": 1,
         "languages": 0,
         "nodes": 1
     },

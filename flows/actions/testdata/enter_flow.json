@@ -21,6 +21,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:enter_flow": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -71,6 +72,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:enter_flow": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -134,6 +136,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:enter_flow": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -210,6 +213,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:enter_flow": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -247,6 +251,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:enter_flow": 1,
                 "languages": 0,
                 "nodes": 1
             },

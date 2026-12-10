@@ -1,7 +1,10 @@
 {
     "counts": {
+        "action:send_msg": 1,
+        "action:set_contact_field": 1,
         "languages": 0,
-        "nodes": 4
+        "nodes": 4,
+        "router:switch": 3
     },
     "dependencies": [
         {

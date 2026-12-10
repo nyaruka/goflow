@@ -19,6 +19,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:set_contact_status": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -81,6 +82,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:set_contact_status": 1,
                 "languages": 0,
                 "nodes": 1
             },

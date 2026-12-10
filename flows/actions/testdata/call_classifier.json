@@ -156,13 +156,14 @@
             }
         ],
         "locals_after": {
-            "_classification": "<ERROR>"
+            "_classification": "\u003cERROR\u003e"
         },
         "templates": [
             "@input.text"
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -224,13 +225,14 @@
             }
         ],
         "locals_after": {
-            "_classification": "<ERROR>"
+            "_classification": "\u003cERROR\u003e"
         },
         "templates": [
             "@input.text"
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -306,6 +308,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -386,6 +389,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -466,6 +470,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -539,13 +544,14 @@
             }
         ],
         "locals_after": {
-            "_classification": "<NONE>"
+            "_classification": "\u003cNONE\u003e"
         },
         "templates": [
             "I want to fly to Paris"
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -626,6 +632,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -679,13 +686,14 @@
             }
         ],
         "locals_after": {
-            "_classification": "<ERROR>"
+            "_classification": "\u003cERROR\u003e"
         },
         "templates": [
             "I want to rent a car"
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -736,13 +744,14 @@
             }
         ],
         "locals_after": {
-            "_classification": "<ERROR>"
+            "_classification": "\u003cERROR\u003e"
         },
         "templates": [
             "@input.text@(1 / 0)"
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },

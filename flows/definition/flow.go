@@ -178,7 +178,20 @@ func (f *flow) Inspect(sa flows.SessionAssets) *flows.Info {
 		}
 	}
 
+	// counts of each type of action, router and wait let callers query flows by what they contain
+	counts := map[string]int{"nodes": len(f.nodes), "languages": len(f.localization.Languages())}
+
 	for _, n := range f.nodes {
+		for _, a := range n.Actions() {
+			counts["action:"+a.Type()]++
+		}
+		if r := n.Router(); r != nil {
+			counts["router:"+r.Type()]++
+			if w := r.Wait(); w != nil {
+				counts["wait:"+w.Type()]++
+			}
+		}
+
 		n.Inspect(func(a flows.Action, r flows.Router, ref assets.Reference) {
 			recordAssetRef(n, a, r, i18n.NilLanguage, ref)
 		}, func(a flows.Action, r flows.Router, l string) {
@@ -202,7 +215,7 @@ func (f *flow) Inspect(sa flows.SessionAssets) *flows.Info {
 	}
 
 	return &flows.Info{
-		Counts:       map[string]int{"nodes": len(f.nodes), "languages": len(f.localization.Languages())},
+		Counts:       counts,
 		Dependencies: inspect.NewDependencies(assetRefs, sa),
 		Locals:       utils.EnsureNonNil(slices.Sorted(maps.Keys(locals))),
 		Results:      flows.NewResultSpecs(results),

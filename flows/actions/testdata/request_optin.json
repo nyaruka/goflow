@@ -21,6 +21,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:request_optin": 1,
                 "languages": 0,
                 "nodes": 1
             },
