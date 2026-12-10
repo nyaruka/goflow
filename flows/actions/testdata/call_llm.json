@@ -26,7 +26,7 @@
             }
         ],
         "locals_after": {
-            "_llm_output": "\u003cERROR\u003e"
+            "_llm_output": "<ERROR>"
         },
         "templates": [
             "Categorize the following text as positive or negative",
@@ -34,6 +34,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_llm": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -87,7 +88,7 @@
             }
         ],
         "locals_after": {
-            "_llm_output": "\u003cERROR\u003e"
+            "_llm_output": "<ERROR>"
         },
         "templates": [
             "Categorize the following text as positive or negative",
@@ -95,6 +96,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_llm": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -154,6 +156,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_llm": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -203,6 +206,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_llm": 1,
                 "languages": 0,
                 "nodes": 1
             },

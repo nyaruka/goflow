@@ -212,7 +212,8 @@
         "inspection": {
             "counts": {
                 "languages": 0,
-                "nodes": 1
+                "nodes": 1,
+                "router:switch": 1
             },
             "dependencies": [],
             "locals": [],
@@ -305,7 +306,8 @@
         "inspection": {
             "counts": {
                 "languages": 0,
-                "nodes": 1
+                "nodes": 1,
+                "router:switch": 1
             },
             "dependencies": [
                 {
@@ -395,7 +397,8 @@
         "inspection": {
             "counts": {
                 "languages": 0,
-                "nodes": 1
+                "nodes": 1,
+                "router:switch": 1
             },
             "dependencies": [
                 {
@@ -510,7 +513,8 @@
         "inspection": {
             "counts": {
                 "languages": 0,
-                "nodes": 1
+                "nodes": 1,
+                "router:switch": 1
             },
             "dependencies": [],
             "locals": [],
@@ -593,7 +597,8 @@
         "inspection": {
             "counts": {
                 "languages": 0,
-                "nodes": 1
+                "nodes": 1,
+                "router:switch": 1
             },
             "dependencies": [],
             "locals": [],

@@ -1,5 +1,8 @@
 {
     "counts": {
+        "action:add_contact_urn": 1,
+        "action:send_msg": 3,
+        "action:set_contact_field": 3,
         "languages": 0,
         "nodes": 1
     },

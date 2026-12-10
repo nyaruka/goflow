@@ -1,5 +1,21 @@
 {
     "counts": {
+        "action:add_contact_groups": 2,
+        "action:add_contact_urn": 1,
+        "action:add_input_labels": 1,
+        "action:call_webhook": 1,
+        "action:enter_flow": 1,
+        "action:remove_contact_groups": 2,
+        "action:send_broadcast": 2,
+        "action:send_email": 1,
+        "action:send_msg": 3,
+        "action:set_contact_channel": 1,
+        "action:set_contact_field": 3,
+        "action:set_contact_language": 1,
+        "action:set_contact_name": 1,
+        "action:set_run_local": 2,
+        "action:set_run_result": 1,
+        "action:start_session": 1,
         "languages": 1,
         "nodes": 1
     },

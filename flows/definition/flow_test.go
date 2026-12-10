@@ -357,8 +357,12 @@ func TestNewFlow(t *testing.T) {
 
 	test.AssertEqualJSON(t, []byte(`{
 		"counts": {
+			"action:add_input_labels": 1,
+			"action:send_msg": 1,
 			"languages": 0,
-			"nodes": 2
+			"nodes": 2,
+			"router:switch": 1,
+			"wait:msg": 1
 		},
 		"dependencies": [
 			{

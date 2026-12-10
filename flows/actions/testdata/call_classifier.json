@@ -163,6 +163,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -231,6 +232,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -306,6 +308,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -386,6 +389,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -466,6 +470,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -546,6 +551,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -626,6 +632,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -686,6 +693,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -743,6 +751,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:call_classifier": 1,
                 "languages": 0,
                 "nodes": 1
             },

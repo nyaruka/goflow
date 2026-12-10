@@ -37,6 +37,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:remove_contact_groups": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -80,6 +81,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:remove_contact_groups": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -124,6 +126,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:remove_contact_groups": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -188,6 +191,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:remove_contact_groups": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -226,6 +230,7 @@
         "locals_after": {},
         "inspection": {
             "counts": {
+                "action:remove_contact_groups": 1,
                 "languages": 0,
                 "nodes": 1
             },

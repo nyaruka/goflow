@@ -64,6 +64,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -105,6 +106,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -150,6 +152,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -191,6 +194,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -232,6 +236,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -277,6 +282,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -336,6 +342,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 1,
                 "nodes": 1
             },
@@ -378,6 +385,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -420,6 +428,7 @@
         ],
         "inspection": {
             "counts": {
+                "action:send_email": 1,
                 "languages": 0,
                 "nodes": 1
             },

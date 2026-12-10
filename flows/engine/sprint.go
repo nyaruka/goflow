@@ -1,10 +1,10 @@
 package engine
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/nyaruka/gocommon/dates"
+	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/gocommon/uuids"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
@@ -38,7 +38,7 @@ type segmentEnvelope struct {
 }
 
 func (s *segment) MarshalJSON() ([]byte, error) {
-	return json.Marshal(&segmentEnvelope{
+	return jsonx.Marshal(&segmentEnvelope{
 		FlowUUID:        s.flow.UUID(),
 		NodeUUID:        s.node.UUID(),
 		ExitUUID:        s.exit.UUID(),

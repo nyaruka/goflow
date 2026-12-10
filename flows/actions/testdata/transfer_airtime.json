@@ -65,6 +65,7 @@
         },
         "inspection": {
             "counts": {
+                "action:transfer_airtime": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -120,6 +121,7 @@
         },
         "inspection": {
             "counts": {
+                "action:transfer_airtime": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -188,6 +190,7 @@
         },
         "inspection": {
             "counts": {
+                "action:transfer_airtime": 1,
                 "languages": 0,
                 "nodes": 1
             },
@@ -235,6 +238,7 @@
         },
         "inspection": {
             "counts": {
+                "action:transfer_airtime": 1,
                 "languages": 0,
                 "nodes": 1
             },
