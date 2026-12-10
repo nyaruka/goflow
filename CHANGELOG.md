@@ -1,3 +1,8 @@
+## v0.306.0 (2026-12-10)
+ * Marshal locals and path segments without HTML escaping
+ * Record counts of each action, router and wait type in flow inspection
+ * Use a GitHub App token for CLA signatures
+
 ## v0.305.0 (2026-12-08)
  * Add call_uuid to msg_received and ivr_created events and set it on input to a voice flow in flowrunner
  * Let Code Review run on PRs opened by the Roost agents
