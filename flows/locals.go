@@ -5,6 +5,7 @@ import (
 	"regexp"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/goflow/envs"
 	"github.com/nyaruka/goflow/excellent/types"
 	"github.com/nyaruka/goflow/utils"
@@ -61,7 +62,7 @@ func (l *Locals) Context(env envs.Environment) map[string]types.XValue {
 //------------------------------------------------------------------------------------------
 
 func (l *Locals) MarshalJSON() ([]byte, error) {
-	return json.Marshal(l.vals)
+	return jsonx.Marshal(l.vals)
 }
 
 func (l *Locals) UnmarshalJSON(data []byte) error {

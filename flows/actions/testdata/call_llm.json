@@ -26,7 +26,7 @@
             }
         ],
         "locals_after": {
-            "_llm_output": "\u003cERROR\u003e"
+            "_llm_output": "<ERROR>"
         },
         "templates": [
             "Categorize the following text as positive or negative",
@@ -88,7 +88,7 @@
             }
         ],
         "locals_after": {
-            "_llm_output": "\u003cERROR\u003e"
+            "_llm_output": "<ERROR>"
         },
         "templates": [
             "Categorize the following text as positive or negative",
@@ -198,7 +198,7 @@
             }
         ],
         "locals_after": {
-            "_llm_output": "\u003cERROR\u003e"
+            "_llm_output": "<ERROR>"
         },
         "templates": [
             "Categorize the following text as positive or negative",
