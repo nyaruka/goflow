@@ -10,7 +10,7 @@ import (
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/requests"
+	"github.com/nyaruka/goflow/flows/services"
 )
 
 func init() {
@@ -79,7 +79,7 @@ func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, l
 	instructions, _ := run.EvaluateTemplate(ctx, a.Instructions, log)
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	return requests.NewLLMGenerate(model.UUID(), instructions, input, 2500)
+	return services.NewLLMGenerate(model.UUID(), instructions, input, 2500)
 }
 
 // Respond sets the output local from the response of the LLM
@@ -97,7 +97,7 @@ func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, r
 		return nil
 	}
 
-	params, resp, err := requests.ReadLLMGenerate(request, response)
+	params, resp, err := services.ReadLLMGenerate(request, response)
 	if err != nil {
 		log(events.NewRawError(err))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)

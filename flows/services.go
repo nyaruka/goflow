@@ -23,11 +23,11 @@ type Services interface {
 	Model(*core.Model) (ModelService, error)
 	Airtime(SessionAssets) (AirtimeService, error)
 
-	// Handler returns the service which handles the given request
-	Handler(SessionAssets, *ServiceRequest) (ServiceHandler, error)
+	// Client returns a client of the service which does the given request
+	Client(SessionAssets, *ServiceRequest) (ServiceClient, error)
 }
 
-// ServiceRequest is a request to a service in a form which can be stored and handled later, somewhere else. Its params
+// ServiceRequest is a request to a service in a form which can be stored and done later, somewhere else. Its params
 // and the result of its response are in the form the engine defines for each function of each service.
 type ServiceRequest struct {
 	Service  string          `json:"service"`
@@ -43,21 +43,21 @@ type ServiceResponse struct {
 	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
 }
 
-// ServiceHandler handles service requests with a particular service
-type ServiceHandler interface {
-	Handle(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
+// ServiceClient does service requests with a particular service
+type ServiceClient interface {
+	Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
 }
 
-// HandleServiceRequest handles the given request with the given services and returns its response
-func HandleServiceRequest(ctx context.Context, svcs Services, sa SessionAssets, request *ServiceRequest) *ServiceResponse {
-	handler, err := svcs.Handler(sa, request)
+// DoServiceRequest does the given request with the given services and returns its response
+func DoServiceRequest(ctx context.Context, svcs Services, sa SessionAssets, request *ServiceRequest) *ServiceResponse {
+	client, err := svcs.Client(sa, request)
 	if err != nil {
 		return &ServiceResponse{Error: err.Error()}
 	}
 
 	start := dates.Now()
 
-	result, err := handler.Handle(ctx, request.Function, request.Params)
+	result, err := client.Do(ctx, request.Function, request.Params)
 	if err != nil {
 		return &ServiceResponse{Error: err.Error(), ElapsedMS: dates.Since(start).Milliseconds()}
 	}

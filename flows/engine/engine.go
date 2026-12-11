@@ -19,7 +19,7 @@ import (
 // an instance of the engine
 type engine struct {
 	evaluator  *excellent.Evaluator
-	services   *services
+	services   *engineServices
 	httpClient *http.Client
 	options    *flows.EngineOptions
 }

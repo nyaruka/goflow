@@ -122,11 +122,11 @@ type Action interface {
 	Inspect(func(assets.Reference), func(string), func(*ResultInfo))
 }
 
-// Requester is an action which calls a service through a request, which is data that could be handled somewhere else
+// Requester is an action which calls a service through a request, which is data that could be done somewhere else
 type Requester interface {
 	Action
 
-	// Request returns the request the action needs handling, or nil if it has none to make
+	// Request returns the request the action needs doing, or nil if it has none to make
 	Request(context.Context, Run, Step, events.EventLogger) *ServiceRequest
 
 	// Respond gives the action the response to its request

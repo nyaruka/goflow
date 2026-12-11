@@ -1,7 +1,7 @@
-// Package requests defines the functions of the services that the engine can make requests of, and the form of their
+// Package services defines the functions of the services that the engine can make requests of, and the form of their
 // params and results. These are stored and queued, so they should only change in ways that older and newer code can
 // both read.
-package requests
+package services
 
 import (
 	"context"
@@ -14,10 +14,10 @@ import (
 	"github.com/nyaruka/goflow/flows"
 )
 
-// ServiceLLM is the service of requests handled by a model, identified by its UUID
-const ServiceLLM = "llm"
+// LLM is the service of requests done by a model, identified by its UUID
+const LLM = "llm"
 
-// FunctionLLMGenerate is the function of requests handled by a model's Generate method
+// FunctionLLMGenerate is the function of requests done with a model's Generate method
 const FunctionLLMGenerate = "generate"
 
 // LLMGenerateParams are the params of a request to a model's Generate method
@@ -37,7 +37,7 @@ type LLMGenerateResult struct {
 func NewLLMGenerate(model assets.ModelUUID, instructions, input string, maxTokens int) *flows.ServiceRequest {
 	params := &LLMGenerateParams{Instructions: instructions, Input: input, MaxTokens: maxTokens}
 
-	return &flows.ServiceRequest{Service: ServiceLLM, Ref: string(model), Function: FunctionLLMGenerate, Params: jsonx.MustMarshal(params)}
+	return &flows.ServiceRequest{Service: LLM, Ref: string(model), Function: FunctionLLMGenerate, Params: jsonx.MustMarshal(params)}
 }
 
 // ReadLLMGenerate reads the params of a request to a model's Generate method and the result of its response
@@ -55,16 +55,16 @@ func ReadLLMGenerate(request *flows.ServiceRequest, response *flows.ServiceRespo
 	return p, &core.ModelResponse{Output: r.Output, Tokens: r.Tokens}, nil
 }
 
-// NewLLMHandler returns a handler of llm requests which uses the given model service
-func NewLLMHandler(svc flows.ModelService) flows.ServiceHandler {
-	return &llmHandler{svc: svc}
+// NewLLMClient returns a client which does llm requests with the given model service
+func NewLLMClient(svc flows.ModelService) flows.ServiceClient {
+	return &llmClient{svc: svc}
 }
 
-type llmHandler struct {
+type llmClient struct {
 	svc flows.ModelService
 }
 
-func (h *llmHandler) Handle(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
+func (c *llmClient) Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
 	switch function {
 	case FunctionLLMGenerate:
 		p := &LLMGenerateParams{}
@@ -72,7 +72,7 @@ func (h *llmHandler) Handle(ctx context.Context, function string, params json.Ra
 			return nil, fmt.Errorf("error reading params: %w", err)
 		}
 
-		resp, err := h.svc.Generate(ctx, p.Instructions, p.Input, p.MaxTokens)
+		resp, err := c.svc.Generate(ctx, p.Instructions, p.Input, p.MaxTokens)
 		if err != nil {
 			return nil, err
 		}
