@@ -3,15 +3,15 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"net/http"
-	"strings"
 
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/services"
 )
 
 // ResthookPayload is the POST payload used by resthooks
@@ -89,6 +89,11 @@ func NewCallResthook(uuid flows.ActionUUID, resthook string, resultName string) 
 
 // Execute runs this action
 func (a *CallResthook) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
+	return executeRequester(ctx, a, run, step, log)
+}
+
+// Request returns the request to post to the resthook's subscribers, or nil if there are none
+func (a *CallResthook) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
 	// @webhook always reflects this action - cleared now so that if we never get as far as making a call, it isn't
 	// left holding the result of a previous call
 	run.SetWebhook(nil)
@@ -96,7 +101,7 @@ func (a *CallResthook) Execute(ctx context.Context, run flows.Run, step flows.St
 	// NOOP if resthook doesn't exist
 	resthook := run.Session().Assets().Resthooks().FindBySlug(a.Resthook)
 	if resthook == nil {
-		return nil
+		return nil, nil
 	}
 
 	// build our payload (not truncated)
@@ -104,7 +109,7 @@ func (a *CallResthook) Execute(ctx context.Context, run flows.Run, step flows.St
 
 	// check the payload is valid JSON - it ends up in the session so needs to be valid
 	if !json.Valid([]byte(payload)) {
-		return fmt.Errorf("resthook payload evaluation produced invalid JSON: %s", payload)
+		return nil, fmt.Errorf("resthook payload evaluation produced invalid JSON: %s", payload)
 	}
 
 	// regardless of what subscriber calls we make, we need to record the payload that would be sent
@@ -112,36 +117,46 @@ func (a *CallResthook) Execute(ctx context.Context, run flows.Run, step flows.St
 
 	// the payload is recorded without needing the service, so only subscriber calls depend on it
 	if len(resthook.Subscribers()) == 0 {
+		return nil, nil
+	}
+
+	if _, err := run.Session().Engine().Services().Webhook(run.Session().Assets()); err != nil {
+		log(events.NewRawError(err))
+		return nil, nil
+	}
+
+	return services.NewWebhookResthook(resthook.Subscribers(), payload), nil
+}
+
+// Respond logs each subscriber call and sets @webhook from the one picked as the result
+func (a *CallResthook) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != "" {
+		log(events.NewRawError(errors.New(response.Error)))
 		return nil
 	}
 
-	svc, err := run.Session().Engine().Services().Webhook(run.Session().Assets())
+	result, err := services.ReadWebhookResthook(response)
 	if err != nil {
 		log(events.NewRawError(err))
 		return nil
 	}
 
-	// make a call to each subscriber URL
-	calls := make([]*httpx.Trace, 0, len(resthook.Subscribers()))
+	calls := make([]*httpx.Trace, 0, len(result.Calls))
 
-	for _, url := range resthook.Subscribers() {
-		req, err := http.NewRequest("POST", url, strings.NewReader(payload))
-		if err != nil {
-			log(events.NewRawError(err))
-			return nil
+	for _, c := range result.Calls {
+		logCallError(c, run, log)
+
+		if c.Trace != nil {
+			trace := c.Trace.HTTP()
+			calls = append(calls, trace)
+			log(events.NewWebhookCalled(trace, callStatus(trace, nil, true), a.Resthook))
 		}
+	}
 
-		req.Header.Add("Content-Type", "application/json")
-
-		call, err := svc.Call(req)
-
-		if err != nil {
-			logCallError(err, run, log)
-		}
-		if call != nil {
-			calls = append(calls, call)
-			log(events.NewWebhookCalled(call, callStatus(call, nil, true), a.Resthook))
-		}
+	// a subscriber that couldn't be posted to stops the action
+	if result.Error != "" {
+		log(events.NewRawError(errors.New(result.Error)))
+		return nil
 	}
 
 	asResult := a.pickResultCall(calls)

@@ -2,9 +2,11 @@ package flows
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 
+	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/i18n"
 	"github.com/nyaruka/gocommon/urns"
@@ -20,6 +22,47 @@ type Services interface {
 	Webhook(SessionAssets) (WebhookService, error)
 	Model(*core.Model) (ModelService, error)
 	Airtime(SessionAssets) (AirtimeService, error)
+
+	// Client returns a client of the service which does the given request
+	Client(SessionAssets, *ServiceRequest) (ServiceClient, error)
+}
+
+// ServiceRequest is a request to a service in a form which can be stored and done later, somewhere else. Its params
+// and the result of its response are in the form the engine defines for each function of each service.
+type ServiceRequest struct {
+	Service  string          `json:"service"`
+	Ref      string          `json:"ref,omitempty"`
+	Function string          `json:"function"`
+	Params   json.RawMessage `json:"params,omitempty"`
+}
+
+// ServiceResponse is the response to a service request, with either its result or an error
+type ServiceResponse struct {
+	Result    json.RawMessage `json:"result,omitempty"`
+	Error     string          `json:"error,omitempty"`
+	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
+}
+
+// ServiceClient does service requests with a particular service
+type ServiceClient interface {
+	Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
+}
+
+// DoServiceRequest does the given request with the given services and returns its response
+func DoServiceRequest(ctx context.Context, svcs Services, sa SessionAssets, request *ServiceRequest) *ServiceResponse {
+	client, err := svcs.Client(sa, request)
+	if err != nil {
+		return &ServiceResponse{Error: err.Error()}
+	}
+
+	start := dates.Now()
+
+	result, err := client.Do(ctx, request.Function, request.Params)
+	if err != nil {
+		return &ServiceResponse{Error: err.Error(), ElapsedMS: dates.Since(start).Milliseconds()}
+	}
+
+	return &ServiceResponse{Result: result, ElapsedMS: dates.Since(start).Milliseconds()}
 }
 
 // EmailService provides email functionality to the engine
@@ -38,7 +81,7 @@ type WebhookService interface {
 
 // ModelService provides model functionality to the engine
 type ModelService interface {
-	Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
+	Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
 
 	// Classify picks which of the given options best fits the input, with a confidence that flows compare against a
 	// minimum. It always picks one of the options, so input that fits none of them should get a low confidence rather
