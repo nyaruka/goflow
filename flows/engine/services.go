@@ -75,6 +75,24 @@ func (s *engineServices) Client(sa flows.SessionAssets, request *flows.ServiceRe
 			return nil, err
 		}
 		return services.NewLLMClient(svc), nil
+	case services.Webhook:
+		svc, err := s.Webhook(sa)
+		if err != nil {
+			return nil, err
+		}
+		return services.NewWebhookClient(svc), nil
+	case services.Email:
+		svc, err := s.Email(sa)
+		if err != nil {
+			return nil, err
+		}
+		return services.NewEmailClient(svc), nil
+	case services.Airtime:
+		svc, err := s.Airtime(sa)
+		if err != nil {
+			return nil, err
+		}
+		return services.NewAirtimeClient(svc), nil
 	}
 	return nil, fmt.Errorf("no such service %s", request.Service)
 }

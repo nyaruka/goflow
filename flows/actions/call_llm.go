@@ -69,17 +69,17 @@ func (a *CallLLM) Execute(ctx context.Context, run flows.Run, step flows.Step, l
 }
 
 // Request returns the request to the LLM, or nil if it can't be made
-func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) *flows.ServiceRequest {
+func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
 	model, svc := a.service(run, log)
 	if svc == nil {
-		return nil
+		return nil, nil
 	}
 
 	// substitute any variables in our instructions and input
 	instructions, _ := run.EvaluateTemplate(ctx, a.Instructions, log)
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	return services.NewLLMGenerate(model.UUID(), instructions, input, 2500)
+	return services.NewLLMGenerate(model.UUID(), instructions, input, 2500), nil
 }
 
 // Respond sets the output local from the response of the LLM

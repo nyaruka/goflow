@@ -127,7 +127,7 @@ type Requester interface {
 	Action
 
 	// Request returns the request the action needs doing, or nil if it has none to make
-	Request(context.Context, Run, Step, events.EventLogger) *ServiceRequest
+	Request(context.Context, Run, Step, events.EventLogger) (*ServiceRequest, error)
 
 	// Respond gives the action the response to its request
 	Respond(context.Context, Run, Step, *ServiceRequest, *ServiceResponse, events.EventLogger) error

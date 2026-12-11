@@ -679,9 +679,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-3463-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
                 "type": "error",
-                "created_on": "2025-05-04T12:30:58.123456789Z",
+                "created_on": "2025-05-04T12:30:59.123456789Z",
                 "text": "model service unavailable"
             }
         ],
