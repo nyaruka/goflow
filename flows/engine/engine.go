@@ -217,6 +217,12 @@ func (b *Builder) WithClaimURN(fn flows.ClaimURNCallback) *Builder {
 	return b
 }
 
+// WithDeferRequest sets the function which decides whether a service request is left for the caller to do
+func (b *Builder) WithDeferRequest(fn flows.DeferRequestCallback) *Builder {
+	b.eng.options.DeferRequest = fn
+	return b
+}
+
 // Build returns the final engine
 func (b *Builder) Build() flows.Engine {
 	// make the engine available to service factories so they can access its HTTP client and options

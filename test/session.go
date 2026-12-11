@@ -586,6 +586,7 @@ type SessionBuilder struct {
 	contactLang i18n.Language
 	contactURN  urns.URN
 	triggerMsg  string
+	batch       bool
 }
 
 func NewSessionBuilder() *SessionBuilder {
@@ -637,6 +638,18 @@ func (b *SessionBuilder) WithFlow(flowUUID assets.FlowUUID) *SessionBuilder {
 // WithMocks builds the session's engine with an HTTP client that answers webhook calls from the given mocks
 func (b *SessionBuilder) WithMocks(mocks map[string][]*httpx.MockResponse) *SessionBuilder {
 	b.engine = NewMockedEngine(mocks)
+	return b
+}
+
+// WithEngine builds the session with the given engine
+func (b *SessionBuilder) WithEngine(eng flows.Engine) *SessionBuilder {
+	b.engine = eng
+	return b
+}
+
+// WithBatchTrigger starts the session with a manual trigger in batch mode
+func (b *SessionBuilder) WithBatchTrigger() *SessionBuilder {
+	b.batch = true
 	return b
 }
 
@@ -707,6 +720,8 @@ func (b *SessionBuilder) Build() (flows.SessionAssets, flows.Session, flows.Spri
 	if b.triggerMsg != "" {
 		msg := core.NewMsgIn(urns.URN("tel:+12065550100"), nil, b.triggerMsg, nil, "SMS1234", nil)
 		trigger = triggers.NewBuilder(flow.Reference(false)).MsgReceived(events.NewMsgReceived(msg, "", "")).Build()
+	} else if b.batch {
+		trigger = triggers.NewBuilder(flow.Reference(false)).Manual().AsBatch().Build()
 	} else {
 		trigger = triggers.NewBuilder(flow.Reference(false)).Manual().Build()
 	}

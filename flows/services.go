@@ -43,6 +43,13 @@ type ServiceResponse struct {
 	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
 }
 
+// DeferredRequest is a service request which the engine has left for the caller to do. The session can't continue
+// until the caller responds with its response.
+type DeferredRequest struct {
+	UUID    ServiceRequestUUID `json:"uuid"`
+	Request *ServiceRequest    `json:"request"`
+}
+
 // ServiceClient does service requests with a particular service
 type ServiceClient interface {
 	Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)

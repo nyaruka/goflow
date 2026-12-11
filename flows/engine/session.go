@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/nyaruka/gocommon/jsonx"
+	"github.com/nyaruka/gocommon/uuids"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
@@ -26,6 +28,17 @@ type pushedFlow struct {
 	terminal  bool
 }
 
+// a service request which was left for the caller to do, the action that is waiting on its response, and the
+// state which the engine would otherwise only keep for the duration of the sprint
+type pendingRequest struct {
+	UUID       flows.ServiceRequestUUID `json:"uuid"         validate:"required,uuid"`
+	RunUUID    core.RunUUID             `json:"run_uuid"     validate:"required,uuid"`
+	ActionUUID flows.ActionUUID         `json:"action_uuid"  validate:"required,uuid"`
+	ActionType string                   `json:"action_type"  validate:"required"`
+	Steps      int                      `json:"steps"`
+	BatchStart bool                     `json:"batch_start,omitempty"`
+}
+
 type session struct {
 	assets flows.SessionAssets
 
@@ -43,9 +56,11 @@ type session struct {
 	status  flows.SessionStatus
 	input   flows.Input
 	sprints int
+	pending *pendingRequest
 
 	// state which is temporary to each call
 	batchStart bool
+	steps      int
 	runsByUUID map[core.RunUUID]*run
 	pushedFlow *pushedFlow
 	parentRun  flows.RunSummary
@@ -114,6 +129,15 @@ func (s *session) ParentRun() flows.RunSummary {
 }
 
 func (s *session) Status() flows.SessionStatus { return s.status }
+
+// PendingRequest returns the UUID of the service request this session needs the response to before it can continue, if
+// any
+func (s *session) PendingRequest() flows.ServiceRequestUUID {
+	if s.pending != nil {
+		return s.pending.UUID
+	}
+	return ""
+}
 
 func (s *session) CurrentContext() *types.XObject {
 	run := s.currentRun()
@@ -184,6 +208,7 @@ func (s *session) start(ctx context.Context, trigger flows.Trigger, flow flows.F
 	}
 
 	s.PushFlow(flow, nil, false)
+	s.steps = 0
 
 	// if trigger provides input, set it
 	s.setInput(s.trigger.Input(s.assets))
@@ -245,20 +270,7 @@ func (s *session) prepareForSprint() error {
 
 // tries to resume a waiting session with the given resume
 func (s *session) tryToResume(ctx context.Context, sprint *sprint, waitingRun *run, resume flows.Resume) error {
-	failSession := func(msg string) {
-		// put failure event in waiting run
-		failRun(sprint, waitingRun, nil, msg)
-
-		// but also fail any other non-exited runs
-		for _, r := range s.runs {
-			if r.Status() == core.RunStatusActive || r.Status() == core.RunStatusWaiting {
-				r.Exit(core.RunStatusFailed)
-				sprint.logEvent(events.NewRunEnded(r.UUID(), r.FlowReference(), core.RunStatusFailed))
-			}
-		}
-
-		s.status = flows.SessionStatusFailed
-	}
+	failSession := func(msg string) { s.fail(sprint, waitingRun, msg) }
 
 	// if flow for this run is a missing asset, we have a problem
 	if waitingRun.Flow() == nil {
@@ -290,6 +302,7 @@ func (s *session) tryToResume(ctx context.Context, sprint *sprint, waitingRun *r
 
 	s.status = flows.SessionStatusActive
 	s.currentResume = resume
+	s.steps = 0
 	sprint.logFlow(waitingRun.Flow())
 
 	logEvent := func(e events.Event) {
@@ -331,6 +344,100 @@ func (s *session) tryToResume(ctx context.Context, sprint *sprint, waitingRun *r
 	return s.continueUntilWait(ctx, sprint, waitingRun, node, exit, operand, step, nil)
 }
 
+// fails the session, putting the failure event in the given run
+func (s *session) fail(sprint *sprint, in *run, msg string) {
+	failRun(sprint, in, nil, msg)
+
+	// but also fail any other non-exited runs
+	for _, r := range s.runs {
+		if r.Status() == core.RunStatusActive || r.Status() == core.RunStatusWaiting {
+			r.Exit(core.RunStatusFailed)
+			sprint.logEvent(events.NewRunEnded(r.UUID(), r.FlowReference(), core.RunStatusFailed))
+		}
+	}
+
+	s.status = flows.SessionStatusFailed
+}
+
+// Respond continues a session which is pending the response to a service request it left for the caller to do,
+// given that request back and its response. The response continues the sprint that made the request, so it doesn't
+// count as a sprint of its own.
+func (s *session) Respond(ctx context.Context, uuid flows.ServiceRequestUUID, request *flows.ServiceRequest, response *flows.ServiceResponse) (flows.Sprint, error) {
+	sprint := newEmptySprint(false)
+
+	// check the response is for the pending request before changing anything, so a caller can retry with another
+	if s.pending == nil {
+		return sprint, newError(ErrorRespondNoRequest, "session has no pending service request")
+	}
+	if s.pending.UUID != uuid {
+		return sprint, newError(ErrorRespondWrongRequest, "response is for service request %s but session is pending service request %s", uuid, s.pending.UUID)
+	}
+
+	r, err := s.getRun(s.pending.RunUUID)
+	if err != nil || r.Status() != core.RunStatusActive {
+		return sprint, fmt.Errorf("pending service request %s is for a run which isn't active", uuid)
+	}
+
+	if err := s.prepareForSprint(); err != nil {
+		return sprint, err
+	}
+
+	pending := s.pending
+	s.pending = nil
+	s.steps = pending.Steps
+	s.batchStart = pending.BatchStart
+
+	if r.Flow() == nil {
+		s.fail(sprint, r, "Can't continue run with missing flow asset")
+		return sprint, nil
+	}
+
+	step, node, err := r.PathLocation()
+	if err != nil {
+		s.fail(sprint, r, fmt.Sprintf("Unable to find location of pending service request: %s", err.Error()))
+		return sprint, nil
+	}
+
+	// the flow may have changed since the request was made
+	actionIdx := slices.IndexFunc(node.Actions(), func(a flows.Action) bool { return a.UUID() == pending.ActionUUID })
+	if actionIdx == -1 {
+		s.fail(sprint, r, "Can't continue from action which no longer exists")
+		return sprint, nil
+	}
+	if node.Actions()[actionIdx].Type() != pending.ActionType {
+		s.fail(sprint, r, "Can't continue from action which has changed type")
+		return sprint, nil
+	}
+
+	sprint.logFlow(r.Flow())
+
+	// ensure groups are correct
+	s.ensureQueryBasedGroups(func(e events.Event) {
+		e.SetStep(eventStep(step))
+		sprint.logEvent(e)
+	})
+
+	exit, operand, err := s.executeNode(ctx, sprint, r, node, step, actionIdx, &requestResponse{request, response})
+	if err != nil {
+		return sprint, err
+	}
+
+	// if the node didn't end on another request or a wait, keep going
+	if s.pending == nil && s.status != flows.SessionStatusWaiting {
+		if err := s.continueUntilWait(ctx, sprint, r, node, exit, operand, step, nil); err != nil {
+			return sprint, err
+		}
+	}
+
+	return sprint, nil
+}
+
+// a service request and its response
+type requestResponse struct {
+	request  *flows.ServiceRequest
+	response *flows.ServiceResponse
+}
+
 // finds the exit from a the current node in a run that may have been waiting or a parent paused for a child subflow
 func (s *session) findResumeExit(ctx context.Context, sprint *sprint, run *run, isTimeout bool) (flows.Exit, string, error) {
 	// we might have no immediate destination in this run, but continueUntilWait can resume a parent run
@@ -354,7 +461,6 @@ func (s *session) findResumeExit(ctx context.Context, sprint *sprint, run *run, 
 // the main flow execution loop
 func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, currentRun *run, node flows.Node, exit flows.Exit, operand string, step flows.Step, trigger flows.Trigger) (err error) {
 	var destination core.NodeUUID
-	var numNewSteps int
 
 	for {
 		// start by picking a destination node...
@@ -456,9 +562,9 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 
 		// if we now have a destination, go there
 		if destination != "" {
-			numNewSteps++
+			s.steps++
 
-			if numNewSteps > s.engine.Options().MaxStepsPerSprint {
+			if s.steps > s.engine.Options().MaxStepsPerSprint {
 				// we've hit the step limit - usually a sign of a loop
 				failRun(sprint, currentRun, step, fmt.Sprintf("Reached maximum number of steps per sprint (%d)", s.engine.Options().MaxStepsPerSprint))
 			} else {
@@ -475,8 +581,8 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 				// only want to pass this to the first node
 				trigger = nil
 
-				// if we hit a wait, also return to the caller
-				if s.status == flows.SessionStatusWaiting {
+				// if we hit a wait, or a request we're leaving for the caller to do, also return to the caller
+				if s.status == flows.SessionStatusWaiting || s.pending != nil {
 					return nil
 				}
 			}
@@ -487,34 +593,55 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 // visits the given node, creating a step in our current run path
 func (s *session) visitNode(ctx context.Context, sprint *sprint, r *run, node flows.Node, trigger flows.Trigger) (flows.Step, flows.Exit, string, error) {
 	step := r.CreateStep(node)
-	logEvent := func(e events.Event) {
-		e.SetStep(eventStep(step))
-		sprint.logEvent(e)
-	}
 
 	// if this is a new run based on a trigger that provided input, record that on the run
 	if trigger != nil && s.input != nil {
 		r.recordInput()
 	}
 
-	// execute our node's actions
-	if node.Actions() != nil {
-		for _, action := range node.Actions() {
-			if err := action.Execute(ctx, r, step, logEvent); err != nil {
-				return step, nil, "", fmt.Errorf("error executing action[type=%s,uuid=%s]: %w", action.Type(), action.UUID(), err)
-			}
+	exit, operand, err := s.executeNode(ctx, sprint, r, node, step, 0, nil)
+	return step, exit, operand, err
+}
 
-			// check if this action has errored the run
-			if r.Status() == core.RunStatusFailed {
-				return step, nil, "", nil
-			}
+// executes the given node's actions from the given index onwards, then its wait and router. If a result is given, it's
+// the response to the service request the first of those actions was waiting on.
+func (s *session) executeNode(ctx context.Context, sprint *sprint, r *run, node flows.Node, step flows.Step, fromAction int, response *requestResponse) (flows.Exit, string, error) {
+	logEvent := func(e events.Event) {
+		e.SetStep(eventStep(step))
+		sprint.logEvent(e)
+	}
+
+	// execute our node's actions
+	for i := fromAction; i < len(node.Actions()); i++ {
+		action := node.Actions()[i]
+		deferred := false
+		var err error
+
+		if requester, isRequester := action.(flows.Requester); isRequester {
+			deferred, err = s.executeRequester(ctx, sprint, r, step, requester, response, logEvent)
+			response = nil
+		} else {
+			err = action.Execute(ctx, r, step, logEvent)
+		}
+		if err != nil {
+			return nil, "", fmt.Errorf("error executing action[type=%s,uuid=%s]: %w", action.Type(), action.UUID(), err)
+		}
+
+		// the action is waiting on a request we've left for the caller to do, so we're done on this node for now
+		if deferred {
+			return nil, "", nil
+		}
+
+		// check if this action has errored the run
+		if r.Status() == core.RunStatusFailed {
+			return nil, "", nil
 		}
 	}
 
 	// a start flow action may have triggered a subflow in which case we're done on this node for now
 	// and it will be resumed when the subflow finishes
 	if s.pushedFlow != nil {
-		return step, nil, "", nil
+		return nil, "", nil
 	}
 
 	// our node might have a router with a wait
@@ -530,13 +657,52 @@ func (s *session) visitNode(ctx context.Context, sprint *sprint, r *run, node fl
 			r.setStatus(core.RunStatusWaiting)
 			s.status = flows.SessionStatusWaiting
 
-			return step, nil, "", nil
+			return nil, "", nil
 		}
 	}
 
 	// use our node's router to determine where to go next
-	exit, operand, err := s.pickNodeExit(ctx, sprint, r, node, step, false, logEvent)
-	return step, exit, operand, err
+	return s.pickNodeExit(ctx, sprint, r, node, step, false, logEvent)
+}
+
+// executes an action which makes a service request, returning whether it's now waiting on one left for the caller to
+// do
+func (s *session) executeRequester(ctx context.Context, sprint *sprint, r *run, step flows.Step, action flows.Requester, rr *requestResponse, logEvent events.EventLogger) (bool, error) {
+	if rr != nil {
+		return false, action.Respond(ctx, r, step, rr.request, rr.response, logEvent)
+	}
+
+	request := action.Request(ctx, r, step, logEvent)
+	if request == nil {
+		return false, nil
+	}
+
+	if s.canDefer(r, request) {
+		s.pending = &pendingRequest{
+			UUID:       flows.ServiceRequestUUID(uuids.NewV7()),
+			RunUUID:    r.UUID(),
+			ActionUUID: action.UUID(),
+			ActionType: action.Type(),
+			Steps:      s.steps,
+			BatchStart: s.batchStart,
+		}
+		sprint.deferred = &flows.DeferredRequest{UUID: s.pending.UUID, Request: request}
+		return true, nil
+	}
+
+	response := flows.DoServiceRequest(ctx, s.engine.Services(), s.assets, request)
+	return false, action.Respond(ctx, r, step, request, response, logEvent)
+}
+
+// whether the given service request can be left for the caller to do
+func (s *session) canDefer(r *run, request *flows.ServiceRequest) bool {
+	// a flow pushed by an earlier action on this node only exists for the duration of the sprint
+	if s.pushedFlow != nil {
+		return false
+	}
+
+	deferRequest := s.engine.Options().DeferRequest
+	return deferRequest != nil && deferRequest(r, request)
 }
 
 // picks the exit to use on the given node
@@ -621,6 +787,7 @@ type sessionEnvelope struct {
 	Wait        json.RawMessage     `json:"wait,omitempty"`
 	Input       json.RawMessage     `json:"input,omitempty"`
 	Sprints     int                 `json:"sprints"`
+	Pending     *pendingRequest     `json:"pending,omitempty"`
 }
 
 // ReadSession decodes a session from the passed in JSON
@@ -640,6 +807,7 @@ func readSession(eng flows.Engine, sa flows.SessionAssets, data []byte, env envs
 		createdOn: e.CreatedOn,
 		status:    e.Status,
 		sprints:   e.Sprints,
+		pending:   e.Pending,
 
 		env:        env,
 		contact:    contact,
@@ -688,6 +856,7 @@ func (s *session) MarshalJSON() ([]byte, error) {
 		CreatedOn: s.createdOn,
 		Status:    s.status,
 		Sprints:   s.sprints,
+		Pending:   s.pending,
 	}
 	var err error
 
