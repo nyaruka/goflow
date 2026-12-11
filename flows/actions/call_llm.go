@@ -12,6 +12,7 @@ import (
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/calls"
 )
 
 func init() {
@@ -86,14 +87,7 @@ func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, l
 	instructions, _ := run.EvaluateTemplate(ctx, a.Instructions, log)
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	request, err := svc.PrepareGenerate(instructions, input, 2500)
-	if err != nil {
-		log(events.NewRawError(err))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil
-	}
-
-	call := &flows.ServiceCall{Service: flows.ServiceLLM, Ref: string(model.UUID()), ServiceRequest: *request}
+	call := calls.NewLLMGenerate(model.UUID(), instructions, input, 2500)
 
 	return call, jsonx.MustMarshal(&callLLMState{Instructions: instructions, Input: input})
 }
@@ -111,13 +105,14 @@ func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, s
 		return nil, nil, nil
 	}
 
-	// the model service which prepared the call is the one which can read its response
-	model, svc := a.service(run, log)
-	if svc == nil {
+	model := run.Session().Assets().Models().Get(a.LLM.UUID)
+	if model == nil {
+		log(events.NewDependencyError(a.LLM))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
 		return nil, nil, nil
 	}
 
-	resp, err := svc.ParseGenerate(result.Response)
+	resp, err := calls.ReadLLMGenerate(result.Response)
 	if err != nil {
 		log(events.NewRawError(err))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)

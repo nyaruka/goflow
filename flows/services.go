@@ -27,32 +27,23 @@ type Services interface {
 	Caller(SessionAssets, *ServiceCall) (ServiceCaller, error)
 }
 
-// ServiceLLM is the service of calls made by model services
-const ServiceLLM = "llm"
-
-// ServiceRequest is a call to a service, prepared by the service in a form of its own choosing, so that it can be made
-// later and somewhere else.
-type ServiceRequest struct {
+// ServiceCall is a call to a service in a form which can be stored and made later, somewhere else. Its params and
+// response are in the form the engine defines for each function of each service.
+type ServiceCall struct {
+	Service  string          `json:"service"`
+	Ref      string          `json:"ref,omitempty"`
 	Function string          `json:"function"`
 	Params   json.RawMessage `json:"params,omitempty"`
 }
 
-// ServiceCall is a service request and which service makes it, e.g. the llm service of a particular model
-type ServiceCall struct {
-	Service string `json:"service"`
-	Ref     string `json:"ref,omitempty"`
-	ServiceRequest
-}
-
-// ServiceResult is the result of making a service call. The response is in a form of the service's choosing, and
-// only the service which prepared the call can read it.
+// ServiceResult is the result of making a service call
 type ServiceResult struct {
 	Response  json.RawMessage `json:"response,omitempty"`
 	Error     string          `json:"error,omitempty"`
 	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
 }
 
-// ServiceCaller makes calls that the service prepared
+// ServiceCaller makes service calls with a particular service
 type ServiceCaller interface {
 	Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
 }
@@ -88,17 +79,8 @@ type WebhookService interface {
 	IsBlocked(u *url.URL) bool
 }
 
-// ModelService provides model functionality to the engine. Its calls can also be prepared to be made later with Call,
-// and their responses read with the matching parse method.
+// ModelService provides model functionality to the engine
 type ModelService interface {
-	ServiceCaller
-
-	// PrepareGenerate prepares a call which does the same as Generate
-	PrepareGenerate(instructions, input string, maxTokens int) (*ServiceRequest, error)
-
-	// ParseGenerate reads the response of a call prepared by PrepareGenerate
-	ParseGenerate(json.RawMessage) (*core.ModelResponse, error)
-
 	Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
 
 	// Classify picks which of the given options best fits the input, with a confidence that flows compare against a

@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -13,7 +12,6 @@ import (
 	"github.com/nyaruka/gocommon/i18n"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/services/llm"
 )
 
 // ModelService is a deterministic model service for testing which derives its output from its input. Tests which need
@@ -210,30 +208,6 @@ func (m *MockModel) HasUnused() bool {
 	defer m.mutex.Unlock()
 
 	return len(m.results) > 0
-}
-
-func (s *ModelService) PrepareGenerate(instructions, input string, maxTokens int) (*flows.ServiceRequest, error) {
-	return llm.PrepareGenerate(instructions, input, maxTokens)
-}
-
-func (s *ModelService) Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
-	return llm.Call(ctx, s, function, params)
-}
-
-func (s *ModelService) ParseGenerate(response json.RawMessage) (*core.ModelResponse, error) {
-	return llm.ParseGenerate(response)
-}
-
-func (m *MockModel) PrepareGenerate(instructions, input string, maxTokens int) (*flows.ServiceRequest, error) {
-	return llm.PrepareGenerate(instructions, input, maxTokens)
-}
-
-func (m *MockModel) Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
-	return llm.Call(ctx, m, function, params)
-}
-
-func (m *MockModel) ParseGenerate(response json.RawMessage) (*core.ModelResponse, error) {
-	return llm.ParseGenerate(response)
 }
 
 var _ flows.ModelService = (*ModelService)(nil)
