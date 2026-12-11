@@ -58,7 +58,7 @@ func translate(s string) (string, error) {
 	return b.String(), nil
 }
 
-func (s *ModelService) Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
+func (s *ModelService) Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
 	var output string
 	if strings.HasPrefix(instructions, "Categorize") { // instructions like "Categorize... Category2, Category3]" will return "Category3"
 		words := strings.Fields(instructions)
@@ -146,7 +146,7 @@ func NewMockModel(results ...*MockModelResult) *MockModel {
 	return &MockModel{results: slices.Clone(results)}
 }
 
-func (m *MockModel) Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
+func (m *MockModel) Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
 	r := m.next(&ModelCall{Instructions: instructions, Input: input, MaxTokens: maxTokens})
 	if r.Error != "" {
 		return nil, errors.New(r.Error)
@@ -212,28 +212,28 @@ func (m *MockModel) HasUnused() bool {
 	return len(m.results) > 0
 }
 
-func (s *ModelService) PrepareResponse(instructions, input string, maxTokens int) (*flows.ServiceRequest, error) {
-	return llm.PrepareResponse(instructions, input, maxTokens)
+func (s *ModelService) PrepareGenerate(instructions, input string, maxTokens int) (*flows.ServiceRequest, error) {
+	return llm.PrepareGenerate(instructions, input, maxTokens)
 }
 
 func (s *ModelService) Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
 	return llm.Call(ctx, s, function, params)
 }
 
-func (s *ModelService) ParseResponse(response json.RawMessage) (*core.ModelResponse, error) {
-	return llm.ParseResponse(response)
+func (s *ModelService) ParseGenerate(response json.RawMessage) (*core.ModelResponse, error) {
+	return llm.ParseGenerate(response)
 }
 
-func (m *MockModel) PrepareResponse(instructions, input string, maxTokens int) (*flows.ServiceRequest, error) {
-	return llm.PrepareResponse(instructions, input, maxTokens)
+func (m *MockModel) PrepareGenerate(instructions, input string, maxTokens int) (*flows.ServiceRequest, error) {
+	return llm.PrepareGenerate(instructions, input, maxTokens)
 }
 
 func (m *MockModel) Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
 	return llm.Call(ctx, m, function, params)
 }
 
-func (m *MockModel) ParseResponse(response json.RawMessage) (*core.ModelResponse, error) {
-	return llm.ParseResponse(response)
+func (m *MockModel) ParseGenerate(response json.RawMessage) (*core.ModelResponse, error) {
+	return llm.ParseGenerate(response)
 }
 
 var _ flows.ModelService = (*ModelService)(nil)

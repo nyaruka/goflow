@@ -86,7 +86,7 @@ func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, l
 	instructions, _ := run.EvaluateTemplate(ctx, a.Instructions, log)
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	request, err := svc.PrepareResponse(instructions, input, 2500)
+	request, err := svc.PrepareGenerate(instructions, input, 2500)
 	if err != nil {
 		log(events.NewRawError(err))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
@@ -117,7 +117,7 @@ func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, s
 		return nil, nil, nil
 	}
 
-	resp, err := svc.ParseResponse(result.Response)
+	resp, err := svc.ParseGenerate(result.Response)
 	if err != nil {
 		log(events.NewRawError(err))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)

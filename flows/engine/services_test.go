@@ -39,7 +39,7 @@ func TestServiceCalls(t *testing.T) {
 	require.NoError(t, err)
 
 	// a call prepared by a model service is made by that model's service and parsed back by it
-	request, err := svc.PrepareResponse("Translate to French", "Hello", 100)
+	request, err := svc.PrepareGenerate("Translate to French", "Hello", 100)
 	require.NoError(t, err)
 
 	call := &flows.ServiceCall{Service: flows.ServiceLLM, Ref: string(gpt.UUID()), ServiceRequest: *request}
@@ -47,7 +47,7 @@ func TestServiceCalls(t *testing.T) {
 	result := flows.MakeServiceCall(ctx, eng.Services(), sa, call)
 	assert.Equal(t, "", result.Error)
 
-	resp, err := svc.ParseResponse(result.Response)
+	resp, err := svc.ParseGenerate(result.Response)
 	require.NoError(t, err)
 	assert.Equal(t, "H3110", resp.Output)
 

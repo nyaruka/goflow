@@ -93,13 +93,13 @@ type WebhookService interface {
 type ModelService interface {
 	ServiceCaller
 
-	// PrepareResponse prepares a call which does the same as Response
-	PrepareResponse(instructions, input string, maxTokens int) (*ServiceRequest, error)
+	// PrepareGenerate prepares a call which does the same as Generate
+	PrepareGenerate(instructions, input string, maxTokens int) (*ServiceRequest, error)
 
-	// ParseResponse reads the response of a call prepared by PrepareResponse
-	ParseResponse(json.RawMessage) (*core.ModelResponse, error)
+	// ParseGenerate reads the response of a call prepared by PrepareGenerate
+	ParseGenerate(json.RawMessage) (*core.ModelResponse, error)
 
-	Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
+	Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
 
 	// Classify picks which of the given options best fits the input, with a confidence that flows compare against a
 	// minimum. It always picks one of the options, so input that fits none of them should get a low confidence rather
