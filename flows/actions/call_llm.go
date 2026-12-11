@@ -2,17 +2,15 @@ package actions
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/calls"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 func init() {
@@ -70,59 +68,46 @@ func (a *CallLLM) Execute(ctx context.Context, run flows.Run, step flows.Step, l
 	return executeRequester(ctx, a, run, step, log)
 }
 
-// what the action needs to keep while its call is made, because the call's params belong to the model service
-type callLLMState struct {
-	Instructions string `json:"instructions"`
-	Input        string `json:"input"`
-}
-
-// Request returns the call to the LLM, or nil if it can't be made
-func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceCall, json.RawMessage) {
+// Request returns the request to the LLM, or nil if it can't be made
+func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) *flows.ServiceRequest {
 	model, svc := a.service(run, log)
 	if svc == nil {
-		return nil, nil
+		return nil
 	}
 
 	// substitute any variables in our instructions and input
 	instructions, _ := run.EvaluateTemplate(ctx, a.Instructions, log)
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	call := calls.NewLLMGenerate(model.UUID(), instructions, input, 2500)
-
-	return call, jsonx.MustMarshal(&callLLMState{Instructions: instructions, Input: input})
+	return requests.NewLLMGenerate(model.UUID(), instructions, input, 2500)
 }
 
-// Respond sets the output local from the result of the call to the LLM
-func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, state json.RawMessage, result *flows.ServiceResult, log events.EventLogger) (*flows.ServiceCall, json.RawMessage, error) {
-	st := &callLLMState{}
-	if err := json.Unmarshal(state, st); err != nil {
-		return nil, nil, fmt.Errorf("error reading call_llm state: %w", err)
-	}
-
-	if result.Error != "" {
-		log(events.NewRawError(errors.New(result.Error)))
+// Respond sets the output local from the response of the LLM
+func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != "" {
+		log(events.NewRawError(errors.New(response.Error)))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil, nil
+		return nil
 	}
 
 	model := run.Session().Assets().Models().Get(a.LLM.UUID)
 	if model == nil {
 		log(events.NewDependencyError(a.LLM))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil, nil
+		return nil
 	}
 
-	resp, err := calls.ReadLLMGenerate(result.Response)
+	params, resp, err := requests.ReadLLMGenerate(request, response)
 	if err != nil {
 		log(events.NewRawError(err))
 		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil, nil
+		return nil
 	}
 
-	log(events.NewLLMCalled(model.Reference(), st.Instructions, st.Input, resp, time.Duration(result.ElapsedMS)*time.Millisecond))
+	log(events.NewLLMCalled(model.Reference(), params.Instructions, params.Input, resp, time.Duration(response.ElapsedMS)*time.Millisecond))
 
 	run.Locals().Set(a.OutputLocal, resp.Output)
-	return nil, nil, nil
+	return nil
 }
 
 // gets the model and its service, or logs why they can't be used and sets the output local to an error

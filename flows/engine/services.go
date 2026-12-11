@@ -7,7 +7,7 @@ import (
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/calls"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 // EmailServiceFactory resolves a session to a email service
@@ -63,18 +63,18 @@ func (s *services) Airtime(sa flows.SessionAssets) (flows.AirtimeService, error)
 	return s.airtime(sa)
 }
 
-func (s *services) Caller(sa flows.SessionAssets, call *flows.ServiceCall) (flows.ServiceCaller, error) {
-	switch call.Service {
-	case calls.ServiceLLM:
-		model := sa.Models().Get(assets.ModelUUID(call.Ref))
+func (s *services) Handler(sa flows.SessionAssets, request *flows.ServiceRequest) (flows.ServiceHandler, error) {
+	switch request.Service {
+	case requests.ServiceLLM:
+		model := sa.Models().Get(assets.ModelUUID(request.Ref))
 		if model == nil {
-			return nil, fmt.Errorf("no such model %s", call.Ref)
+			return nil, fmt.Errorf("no such model %s", request.Ref)
 		}
 		svc, err := s.Model(model)
 		if err != nil {
 			return nil, err
 		}
-		return calls.NewLLMCaller(svc), nil
+		return requests.NewLLMHandler(svc), nil
 	}
-	return nil, fmt.Errorf("no such service %s", call.Service)
+	return nil, fmt.Errorf("no such service %s", request.Service)
 }

@@ -23,46 +23,46 @@ type Services interface {
 	Model(*core.Model) (ModelService, error)
 	Airtime(SessionAssets) (AirtimeService, error)
 
-	// Caller returns the service which makes the given call
-	Caller(SessionAssets, *ServiceCall) (ServiceCaller, error)
+	// Handler returns the service which handles the given request
+	Handler(SessionAssets, *ServiceRequest) (ServiceHandler, error)
 }
 
-// ServiceCall is a call to a service in a form which can be stored and made later, somewhere else. Its params and
-// response are in the form the engine defines for each function of each service.
-type ServiceCall struct {
+// ServiceRequest is a request to a service in a form which can be stored and handled later, somewhere else. Its params
+// and the result of its response are in the form the engine defines for each function of each service.
+type ServiceRequest struct {
 	Service  string          `json:"service"`
 	Ref      string          `json:"ref,omitempty"`
 	Function string          `json:"function"`
 	Params   json.RawMessage `json:"params,omitempty"`
 }
 
-// ServiceResult is the result of making a service call
-type ServiceResult struct {
-	Response  json.RawMessage `json:"response,omitempty"`
+// ServiceResponse is the response to a service request, with either its result or an error
+type ServiceResponse struct {
+	Result    json.RawMessage `json:"result,omitempty"`
 	Error     string          `json:"error,omitempty"`
 	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
 }
 
-// ServiceCaller makes service calls with a particular service
-type ServiceCaller interface {
-	Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
+// ServiceHandler handles service requests with a particular service
+type ServiceHandler interface {
+	Handle(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
 }
 
-// MakeServiceCall makes the given call with the given services and returns its result
-func MakeServiceCall(ctx context.Context, svcs Services, sa SessionAssets, call *ServiceCall) *ServiceResult {
-	caller, err := svcs.Caller(sa, call)
+// HandleServiceRequest handles the given request with the given services and returns its response
+func HandleServiceRequest(ctx context.Context, svcs Services, sa SessionAssets, request *ServiceRequest) *ServiceResponse {
+	handler, err := svcs.Handler(sa, request)
 	if err != nil {
-		return &ServiceResult{Error: err.Error()}
+		return &ServiceResponse{Error: err.Error()}
 	}
 
 	start := dates.Now()
 
-	response, err := caller.Call(ctx, call.Function, call.Params)
+	result, err := handler.Handle(ctx, request.Function, request.Params)
 	if err != nil {
-		return &ServiceResult{Error: err.Error(), ElapsedMS: dates.Since(start).Milliseconds()}
+		return &ServiceResponse{Error: err.Error(), ElapsedMS: dates.Since(start).Milliseconds()}
 	}
 
-	return &ServiceResult{Response: response, ElapsedMS: dates.Since(start).Milliseconds()}
+	return &ServiceResponse{Result: result, ElapsedMS: dates.Since(start).Milliseconds()}
 }
 
 // EmailService provides email functionality to the engine
