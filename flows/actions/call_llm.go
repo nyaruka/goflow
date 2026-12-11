@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/nyaruka/goflow/assets"
-	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/services"
@@ -70,9 +69,16 @@ func (a *CallLLM) Execute(ctx context.Context, run flows.Run, step flows.Step, l
 
 // Request returns the request to the LLM, or nil if it can't be made
 func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
-	model, svc := a.service(run, log)
-	if svc == nil {
-		return nil, nil
+	model := run.Session().Assets().Models().Get(a.LLM.UUID)
+	if model == nil {
+		return nil, a.fail(run, log, events.NewDependencyError(a.LLM))
+	}
+	if !model.HasRole(assets.ModelRoleGenerate) {
+		return nil, a.fail(run, log, events.NewError(fmt.Sprintf("model %s does not have the generate role", a.LLM.UUID), ""))
+	}
+
+	if _, err := run.Session().Engine().Services().Model(model); err != nil {
+		return nil, a.fail(run, log, events.NewRawError(err))
 	}
 
 	// substitute any variables in our instructions and input
@@ -85,23 +91,17 @@ func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, l
 // Respond sets the output local from the response of the LLM
 func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != "" {
-		log(events.NewRawError(errors.New(response.Error)))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil
+		return a.fail(run, log, events.NewRawError(errors.New(response.Error)))
 	}
 
 	model := run.Session().Assets().Models().Get(a.LLM.UUID)
 	if model == nil {
-		log(events.NewDependencyError(a.LLM))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil
+		return a.fail(run, log, events.NewDependencyError(a.LLM))
 	}
 
 	params, resp, err := services.ReadLLMGenerate(request, response)
 	if err != nil {
-		log(events.NewRawError(err))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil
+		return a.fail(run, log, events.NewRawError(err))
 	}
 
 	log(events.NewLLMCalled(model.Reference(), params.Instructions, params.Input, resp, time.Duration(response.ElapsedMS)*time.Millisecond))
@@ -110,28 +110,11 @@ func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, r
 	return nil
 }
 
-// gets the model and its service, or logs why they can't be used and sets the output local to an error
-func (a *CallLLM) service(run flows.Run, log events.EventLogger) (*core.Model, flows.ModelService) {
-	model := run.Session().Assets().Models().Get(a.LLM.UUID)
-	if model == nil {
-		log(events.NewDependencyError(a.LLM))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil
-	}
-	if !model.HasRole(assets.ModelRoleGenerate) {
-		log(events.NewError(fmt.Sprintf("model %s does not have the generate role", a.LLM.UUID), ""))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil
-	}
-
-	svc, err := run.Session().Engine().Services().Model(model)
-	if err != nil {
-		log(events.NewRawError(err))
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-		return nil, nil
-	}
-
-	return model, svc
+// logs the given error event and sets the output local to an error
+func (a *CallLLM) fail(run flows.Run, log events.EventLogger, e events.Event) error {
+	log(e)
+	run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+	return nil
 }
 
 func (a *CallLLM) Inspect(dependency func(assets.Reference), local func(string), result func(*flows.ResultInfo)) {

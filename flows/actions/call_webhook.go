@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	neturl "net/url"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -120,16 +119,16 @@ func (a *CallWebhook) Request(ctx context.Context, run flows.Run, step flows.Ste
 		return nil, nil
 	}
 
-	url, _ := run.EvaluateTemplate(ctx, a.URL, log)
-	url = strings.TrimSpace(url)
+	evaluatedURL, _ := run.EvaluateTemplate(ctx, a.URL, log)
+	evaluatedURL = strings.TrimSpace(evaluatedURL)
 
-	if url == "" {
+	if evaluatedURL == "" {
 		log(events.NewError("Webhook URL evaluated to empty string", ""))
 		return nil, nil
 	}
 
-	if !isValidURL(url) {
-		truncated := stringsx.TruncateEllipsis(url, 255)
+	if !isValidURL(evaluatedURL) {
+		truncated := stringsx.TruncateEllipsis(evaluatedURL, 255)
 		log(events.NewError(fmt.Sprintf("Webhook URL evaluated to an invalid URL: '%s'", truncated), events.ErrorCodeURLInvalid, "url", truncated))
 		return nil, nil
 	}
@@ -153,13 +152,13 @@ func (a *CallWebhook) Request(ctx context.Context, run flows.Run, step flows.Ste
 	// has to be an absolute cap on what we're prepared to send - e.g. a body template that embeds @webhook
 	// multiple times could otherwise evaluate to something enormous - so we limit the overall request size
 	maxRequestBytes := run.Session().Engine().Options().MaxRequestBytes
-	if size := requestSize(method, url, headers, body); maxRequestBytes > 0 && size > maxRequestBytes {
+	if size := requestSize(method, evaluatedURL, headers, body); maxRequestBytes > 0 && size > maxRequestBytes {
 		log(events.NewError(fmt.Sprintf("Webhook request evaluated to %d bytes, exceeding the limit of %d", size, maxRequestBytes), events.ErrorCodeWebhookRequestSize, "size", strconv.Itoa(size), "limit", strconv.Itoa(maxRequestBytes)))
 		return nil, nil
 	}
 
 	// in theory this can't fail because we've already validated the URL.. but just in case
-	parsed, err := neturl.Parse(url)
+	parsed, err := url.Parse(evaluatedURL)
 	if err != nil {
 		log(events.NewRawError(err))
 		return nil, nil
@@ -171,7 +170,7 @@ func (a *CallWebhook) Request(ctx context.Context, run flows.Run, step flows.Ste
 		return nil, nil
 	}
 
-	return services.NewWebhookCall(method, url, headers, body), nil
+	return services.NewWebhookCall(method, evaluatedURL, headers, body), nil
 }
 
 // Respond logs the call and sets @webhook from its result

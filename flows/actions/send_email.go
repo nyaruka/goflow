@@ -116,7 +116,8 @@ func (a *SendEmail) Respond(ctx context.Context, run flows.Run, step flows.Step,
 
 	params, err := services.ReadEmailSend(request)
 	if err != nil {
-		return err
+		log(events.NewRawError(err))
+		return nil
 	}
 
 	log(events.NewEmailSent(params.Addresses, params.Subject, params.Body))
