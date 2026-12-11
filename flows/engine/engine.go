@@ -19,7 +19,7 @@ import (
 // an instance of the engine
 type engine struct {
 	evaluator  *excellent.Evaluator
-	services   *services
+	services   *engineServices
 	httpClient *http.Client
 	options    *flows.EngineOptions
 }
@@ -214,6 +214,12 @@ func (b *Builder) WithCheckSendable(fn flows.CheckSendableCallback) *Builder {
 // WithClaimURN sets the function to use to claim a URN
 func (b *Builder) WithClaimURN(fn flows.ClaimURNCallback) *Builder {
 	b.eng.options.ClaimURN = fn
+	return b
+}
+
+// WithDeferRequest sets the function which decides whether a service request is left for the caller to do
+func (b *Builder) WithDeferRequest(fn flows.DeferRequestCallback) *Builder {
+	b.eng.options.DeferRequest = fn
 	return b
 }
 

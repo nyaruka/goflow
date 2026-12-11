@@ -45,6 +45,9 @@ type CaseUUID uuids.UUID
 // ActionUUID is the UUID of an action
 type ActionUUID uuids.UUID
 
+// ServiceRequestUUID is the UUID of a service request left for the caller to do
+type ServiceRequestUUID uuids.UUID
+
 // ExitUUID is the UUID of a node exit
 type ExitUUID uuids.UUID
 
@@ -120,6 +123,18 @@ type Action interface {
 	Execute(context.Context, Run, Step, events.EventLogger) error
 	Validate() error
 	Inspect(func(assets.Reference), func(string), func(*ResultInfo))
+}
+
+// Requester is an action which calls a service through a request, which the engine can either do itself or leave
+// for the caller to do later
+type Requester interface {
+	Action
+
+	// Request returns the request the action needs doing, or nil if it has none to make
+	Request(context.Context, Run, Step, events.EventLogger) *ServiceRequest
+
+	// Respond gives the action the response to its request
+	Respond(context.Context, Run, Step, *ServiceRequest, *ServiceResponse, events.EventLogger) error
 }
 
 // Category is how routers map results to exits
@@ -244,6 +259,10 @@ type CheckSendableCallback func(context.Context, SessionAssets, *core.Contact, *
 
 type ClaimURNCallback func(context.Context, SessionAssets, *core.Contact, urns.URN) (bool, error)
 
+// DeferRequestCallback decides whether the given service request is left for the caller to do, rather than being
+// done by the engine before the sprint continues
+type DeferRequestCallback func(Run, *ServiceRequest) bool
+
 type EngineOptions struct {
 	MaxStepsPerSprint    int
 	MaxSprintsPerSession int
@@ -257,6 +276,7 @@ type EngineOptions struct {
 	LLMPrompts           map[string]*template.Template
 	CheckSendable        CheckSendableCallback
 	ClaimURN             ClaimURNCallback
+	DeferRequest         DeferRequestCallback
 }
 
 // Engine provides callers with session starting and resuming

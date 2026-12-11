@@ -54,6 +54,9 @@ type Sprint interface {
 	Events() []events.Event
 	Segments() []Segment
 	Flows() []Flow
+
+	// DeferredRequest returns the service request this sprint ended on, if it was left for the caller to do
+	DeferredRequest() *DeferredRequest
 }
 
 // Session represents the session of a flow run which may contain many runs
@@ -77,6 +80,8 @@ type Session interface {
 	PushFlow(Flow, Run, bool)
 
 	Resume(context.Context, Resume) (Sprint, error)
+	Respond(context.Context, ServiceRequestUUID, *ServiceRequest, *ServiceResponse) (Sprint, error)
+	PendingRequest() ServiceRequestUUID
 	Runs() []Run
 	ParentRun() RunSummary
 	CurrentContext() *types.XObject

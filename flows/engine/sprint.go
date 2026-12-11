@@ -56,6 +56,7 @@ type sprint struct {
 	events    []events.Event
 	segments  []flows.Segment
 	flows     []flows.Flow
+	deferred  *flows.DeferredRequest
 }
 
 // creates a new empty sprint
@@ -74,6 +75,8 @@ func (s *sprint) IsInitial() bool           { return s.isInitial }
 func (s *sprint) Events() []events.Event    { return s.events }
 func (s *sprint) Segments() []flows.Segment { return s.segments }
 func (s *sprint) Flows() []flows.Flow       { return s.flows }
+
+func (s *sprint) DeferredRequest() *flows.DeferredRequest { return s.deferred }
 
 func (s *sprint) logEvent(e events.Event) {
 	s.events = append(s.events, e)

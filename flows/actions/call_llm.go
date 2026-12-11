@@ -2,13 +2,15 @@ package actions
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
-	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/services"
 )
 
 func init() {
@@ -63,31 +65,13 @@ func NewCallLLM(uuid flows.ActionUUID, llm *assets.ModelReference, instructions,
 
 // Execute runs this action
 func (a *CallLLM) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	resp := a.call(ctx, run, log)
-	if resp != nil {
-		run.Locals().Set(a.OutputLocal, resp.Output)
-	} else {
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-	}
-
-	return nil
+	return executeRequester(ctx, a, run, step, log)
 }
 
-func (a *CallLLM) call(ctx context.Context, run flows.Run, log events.EventLogger) *core.ModelResponse {
-	models := run.Session().Assets().Models()
-	model := models.Get(a.LLM.UUID)
-	if model == nil {
-		log(events.NewDependencyError(a.LLM))
-		return nil
-	}
-	if !model.HasRole(assets.ModelRoleGenerate) {
-		log(events.NewError(fmt.Sprintf("model %s does not have the generate role", a.LLM.UUID), ""))
-		return nil
-	}
-
-	svc, err := run.Session().Engine().Services().Model(model)
-	if err != nil {
-		log(events.NewRawError(err))
+// Request returns the request to the LLM, or nil if it can't be made
+func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) *flows.ServiceRequest {
+	model, svc := a.service(run, log)
+	if svc == nil {
 		return nil
 	}
 
@@ -95,17 +79,59 @@ func (a *CallLLM) call(ctx context.Context, run flows.Run, log events.EventLogge
 	instructions, _ := run.EvaluateTemplate(ctx, a.Instructions, log)
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	start := dates.Now()
+	return services.NewLLMGenerate(model.UUID(), instructions, input, 2500)
+}
 
-	resp, err := svc.Response(ctx, instructions, input, 2500)
-	if err != nil {
-		log(events.NewRawError(err))
+// Respond sets the output local from the response of the LLM
+func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != "" {
+		log(events.NewRawError(errors.New(response.Error)))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
 		return nil
 	}
 
-	log(events.NewLLMCalled(model.Reference(), instructions, input, resp, dates.Since(start)))
+	model := run.Session().Assets().Models().Get(a.LLM.UUID)
+	if model == nil {
+		log(events.NewDependencyError(a.LLM))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+		return nil
+	}
 
-	return resp
+	params, resp, err := services.ReadLLMGenerate(request, response)
+	if err != nil {
+		log(events.NewRawError(err))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+		return nil
+	}
+
+	log(events.NewLLMCalled(model.Reference(), params.Instructions, params.Input, resp, time.Duration(response.ElapsedMS)*time.Millisecond))
+
+	run.Locals().Set(a.OutputLocal, resp.Output)
+	return nil
+}
+
+// gets the model and its service, or logs why they can't be used and sets the output local to an error
+func (a *CallLLM) service(run flows.Run, log events.EventLogger) (*core.Model, flows.ModelService) {
+	model := run.Session().Assets().Models().Get(a.LLM.UUID)
+	if model == nil {
+		log(events.NewDependencyError(a.LLM))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+		return nil, nil
+	}
+	if !model.HasRole(assets.ModelRoleGenerate) {
+		log(events.NewError(fmt.Sprintf("model %s does not have the generate role", a.LLM.UUID), ""))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+		return nil, nil
+	}
+
+	svc, err := run.Session().Engine().Services().Model(model)
+	if err != nil {
+		log(events.NewRawError(err))
+		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+		return nil, nil
+	}
+
+	return model, svc
 }
 
 func (a *CallLLM) Inspect(dependency func(assets.Reference), local func(string), result func(*flows.ResultInfo)) {
