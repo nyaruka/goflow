@@ -2,9 +2,11 @@ package flows
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 
+	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/i18n"
 	"github.com/nyaruka/gocommon/urns"
@@ -20,6 +22,56 @@ type Services interface {
 	Webhook(SessionAssets) (WebhookService, error)
 	Model(*core.Model) (ModelService, error)
 	Airtime(SessionAssets) (AirtimeService, error)
+
+	// Caller returns the service which makes the given call
+	Caller(SessionAssets, *ServiceCall) (ServiceCaller, error)
+}
+
+// ServiceLLM is the service of calls made by model services
+const ServiceLLM = "llm"
+
+// ServiceRequest is a call to a service, prepared by the service in a form of its own choosing, so that it can be made
+// later and somewhere else.
+type ServiceRequest struct {
+	Function string          `json:"function"`
+	Params   json.RawMessage `json:"params,omitempty"`
+}
+
+// ServiceCall is a service request and which service makes it, e.g. the llm service of a particular model
+type ServiceCall struct {
+	Service string `json:"service"`
+	Ref     string `json:"ref,omitempty"`
+	ServiceRequest
+}
+
+// ServiceResult is the result of making a service call. The response is in a form of the service's choosing, and
+// only the service which prepared the call can read it.
+type ServiceResult struct {
+	Response  json.RawMessage `json:"response,omitempty"`
+	Error     string          `json:"error,omitempty"`
+	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
+}
+
+// ServiceCaller makes calls that the service prepared
+type ServiceCaller interface {
+	Call(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error)
+}
+
+// MakeServiceCall makes the given call with the given services and returns its result
+func MakeServiceCall(ctx context.Context, svcs Services, sa SessionAssets, call *ServiceCall) *ServiceResult {
+	caller, err := svcs.Caller(sa, call)
+	if err != nil {
+		return &ServiceResult{Error: err.Error()}
+	}
+
+	start := dates.Now()
+
+	response, err := caller.Call(ctx, call.Function, call.Params)
+	if err != nil {
+		return &ServiceResult{Error: err.Error(), ElapsedMS: dates.Since(start).Milliseconds()}
+	}
+
+	return &ServiceResult{Response: response, ElapsedMS: dates.Since(start).Milliseconds()}
 }
 
 // EmailService provides email functionality to the engine
@@ -36,8 +88,17 @@ type WebhookService interface {
 	IsBlocked(u *url.URL) bool
 }
 
-// ModelService provides model functionality to the engine
+// ModelService provides model functionality to the engine. Its calls can also be prepared to be made later with Call,
+// and their responses read with the matching parse method.
 type ModelService interface {
+	ServiceCaller
+
+	// PrepareResponse prepares a call which does the same as Response
+	PrepareResponse(instructions, input string, maxTokens int) (*ServiceRequest, error)
+
+	// ParseResponse reads the response of a call prepared by PrepareResponse
+	ParseResponse(json.RawMessage) (*core.ModelResponse, error)
+
 	Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
 
 	// Classify picks which of the given options best fits the input, with a confidence that flows compare against a

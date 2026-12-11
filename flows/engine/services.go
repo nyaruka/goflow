@@ -2,7 +2,9 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 
+	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
 )
@@ -58,4 +60,16 @@ func (s *services) Model(m *core.Model) (flows.ModelService, error) {
 
 func (s *services) Airtime(sa flows.SessionAssets) (flows.AirtimeService, error) {
 	return s.airtime(sa)
+}
+
+func (s *services) Caller(sa flows.SessionAssets, call *flows.ServiceCall) (flows.ServiceCaller, error) {
+	switch call.Service {
+	case flows.ServiceLLM:
+		model := sa.Models().Get(assets.ModelUUID(call.Ref))
+		if model == nil {
+			return nil, fmt.Errorf("no such model %s", call.Ref)
+		}
+		return s.Model(model)
+	}
+	return nil, fmt.Errorf("no such service %s", call.Service)
 }

@@ -76,6 +76,18 @@ func (a *baseAction) Inspect(dependency func(assets.Reference), local func(strin
 	// nothing to declare
 }
 
+// executes an action which makes service calls, by making each of its calls with the engine's own services
+func executeRequester(ctx context.Context, a flows.Requester, run flows.Run, step flows.Step, log events.EventLogger) error {
+	var err error
+
+	call, state := a.Request(ctx, run, step, log)
+	for err == nil && call != nil {
+		result := flows.MakeServiceCall(ctx, run.Session().Engine().Services(), run.Session().Assets(), call)
+		call, state, err = a.Respond(ctx, run, step, state, result, log)
+	}
+	return err
+}
+
 // LocalizationUUID gets the UUID which identifies this object for localization
 func (a *baseAction) LocalizationUUID() uuids.UUID { return uuids.UUID(a.UUID_) }
 
