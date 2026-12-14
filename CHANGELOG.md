@@ -1,3 +1,6 @@
+## v0.308.0 (2026-12-14)
+ * Suspend sessions at service requests for the caller to make
+
 ## v0.307.0 (2026-12-14)
  * Let hosts make service requests with a ServiceRequestor
 
