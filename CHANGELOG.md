@@ -1,3 +1,6 @@
+## v0.307.0 (2026-12-14)
+ * Let hosts make service requests with a ServiceRequestor
+
 ## v0.306.1 (2026-12-14)
  * Make service calls through requests the engine can store
 
