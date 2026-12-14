@@ -29,7 +29,18 @@ func NewMockedEngine(mocks map[string][]*httpx.MockResponse) flows.Engine {
 	return newEngine(client)
 }
 
+// NewSuspendingEngine creates an engine instance for testing which suspends sessions at every service request, and
+// whose webhook calls are answered from the given mocks
+func NewSuspendingEngine(mocks map[string][]*httpx.MockResponse) flows.Engine {
+	client, _ := MockedHTTP(mocks)
+	return newBuilder(client).WithSuspendRequest(func(flows.Run, flows.ServiceRequest) bool { return true }).Build()
+}
+
 func newEngine(httpClient *http.Client) flows.Engine {
+	return newBuilder(httpClient).Build()
+}
+
+func newBuilder(httpClient *http.Client) *engine.Builder {
 	return engine.NewBuilder().
 		WithHTTPClient(httpClient).
 		WithMaxFieldChars(256).
@@ -53,8 +64,7 @@ func newEngine(httpClient *http.Client) flows.Engine {
 		WithClaimURN(func(ctx context.Context, sa flows.SessionAssets, c *core.Contact, u urns.URN) (bool, error) {
 			return !strings.Contains(u.Path(), "taken"), nil
 		}).
-		WithServiceRequestor(StoringRequestor).
-		Build()
+		WithServiceRequestor(StoringRequestor)
 }
 
 // StoringRequestor makes requests as a host which stores them would, writing each request and its response as JSON

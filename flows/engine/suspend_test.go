@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
@@ -383,4 +384,147 @@ func TestSuspendAtRequestStepLimit(t *testing.T) {
 	assert.Equal(t, flows.SessionStatusFailed, session.Status())
 	assert.Len(t, sprints, 6)
 	assert.Equal(t, 1, session.Sprints())
+}
+
+// a flow which makes each type of service request, and then an LLM call in a subflow
+const allRequestsAssets = `{
+	"flows": [
+		{
+			"uuid": "5c3a2b2a-6b4e-4b1e-9c4e-1f2d8a1c7b01",
+			"name": "All Requests",
+			"spec_version": "14.7.0",
+			"language": "eng",
+			"type": "messaging_background",
+			"nodes": [
+				{
+					"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d701",
+					"actions": [
+						{"type": "call_webhook", "uuid": "1a2b3c4d-0001-4000-8000-000000000001", "method": "GET", "url": "http://temba.io/", "result_name": "Webhook"},
+						{"type": "call_resthook", "uuid": "1a2b3c4d-0002-4000-8000-000000000002", "resthook": "new-registration", "result_name": "Resthook"},
+						{
+							"type": "call_classifier",
+							"uuid": "1a2b3c4d-0003-4000-8000-000000000003",
+							"model": {"uuid": "51ade705-8338-40a9-8a77-37657a936966", "name": "Claude"},
+							"input": "I want to book a flight",
+							"options": [{"name": "Flights"}, {"name": "Hotels"}],
+							"required_confidence": "none",
+							"output_local": "_classification"
+						},
+						{"type": "set_run_result", "uuid": "1a2b3c4d-0004-4000-8000-000000000004", "name": "Intent", "value": "@locals._classification"},
+						{"type": "send_email", "uuid": "1a2b3c4d-0005-4000-8000-000000000005", "addresses": ["bob@example.com"], "subject": "Hi", "body": "Hello"},
+						{"type": "transfer_airtime", "uuid": "1a2b3c4d-0006-4000-8000-000000000006", "amounts": {"RWF": 500}},
+						{"type": "set_run_result", "uuid": "1a2b3c4d-0007-4000-8000-000000000007", "name": "Transfer", "value": "@locals._new_transfer"}
+					],
+					"exits": [{"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e1", "destination_uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d702"}]
+				},
+				{
+					"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d702",
+					"actions": [{"type": "enter_flow", "uuid": "1a2b3c4d-0008-4000-8000-000000000008", "flow": {"uuid": "5c3a2b2a-6b4e-4b1e-9c4e-1f2d8a1c7b02", "name": "Child"}}],
+					"router": {
+						"type": "switch",
+						"categories": [{"uuid": "2b3c4d5e-0001-4000-8000-000000000001", "name": "Complete", "exit_uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e2"}],
+						"default_category_uuid": "2b3c4d5e-0001-4000-8000-000000000001",
+						"operand": "@child.status",
+						"cases": []
+					},
+					"exits": [{"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e2", "destination_uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d703"}]
+				},
+				{
+					"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d703",
+					"actions": [{"type": "set_run_result", "uuid": "1a2b3c4d-0009-4000-8000-000000000009", "name": "Answer", "value": "@child.results.answer.value"}],
+					"exits": [{"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e3"}]
+				}
+			]
+		},
+		{
+			"uuid": "5c3a2b2a-6b4e-4b1e-9c4e-1f2d8a1c7b02",
+			"name": "Child",
+			"spec_version": "14.7.0",
+			"language": "eng",
+			"type": "messaging_background",
+			"nodes": [
+				{
+					"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d711",
+					"actions": [
+						{
+							"type": "call_llm",
+							"uuid": "1a2b3c4d-0010-4000-8000-000000000010",
+							"llm": {"uuid": "51ade705-8338-40a9-8a77-37657a936966", "name": "Claude"},
+							"instructions": "Translate to French",
+							"input": "Hello",
+							"output_local": "_llm_output"
+						},
+						{"type": "set_run_result", "uuid": "1a2b3c4d-0011-4000-8000-000000000011", "name": "Answer", "value": "@locals._llm_output"}
+					],
+					"exits": [{"uuid": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7f1"}]
+				}
+			]
+		}
+	],
+	"models": [
+		{"uuid": "51ade705-8338-40a9-8a77-37657a936966", "name": "Claude", "type": "anthropic", "roles": ["generate", "classify"]}
+	],
+	"resthooks": [
+		{"slug": "new-registration", "subscribers": ["http://temba.io/hook"]}
+	]
+}`
+
+func TestSuspendAtEachRequestType(t *testing.T) {
+	newMocks := func() map[string][]*httpx.MockResponse {
+		return map[string][]*httpx.MockResponse{
+			"http://temba.io/":     {httpx.NewMockResponse(200, nil, []byte(`{"ok": true}`))},
+			"http://temba.io/hook": {httpx.NewMockResponse(200, nil, []byte(`{"id": 123}`))},
+		}
+	}
+
+	build := func(eng flows.Engine) (flows.SessionAssets, flows.Session, flows.Sprint) {
+		return test.NewSessionBuilder().WithEngine(eng).WithAssetsJSON([]byte(allRequestsAssets)).WithFlow("5c3a2b2a-6b4e-4b1e-9c4e-1f2d8a1c7b01").MustBuild()
+	}
+
+	_, inline, inlineSprint := build(test.NewMockedEngine(newMocks()))
+	require.Equal(t, flows.SessionStatusCompleted, inline.Status())
+
+	// suspended at each request, and stored and read back each time before responding
+	sa, session, sprint := build(test.NewSuspendingEngine(newMocks()))
+	sprints := []flows.Sprint{sprint}
+	var requestTypes []string
+	var transferUUID events.EventUUID
+
+	for session.PendingRequest() != nil {
+		session = reloadSession(t, session, sa)
+		pending := session.PendingRequest()
+		requestTypes = append(requestTypes, pending.Request.Type())
+		if airtime, ok := pending.Request.(*requests.AirtimeCreate); ok {
+			transferUUID = airtime.TransferUUID
+		}
+
+		sprint, err := session.Respond(t.Context(), pending.UUID, doRequest(t, session.Engine(), sa, pending))
+		require.NoError(t, err)
+		sprints = append(sprints, sprint)
+	}
+
+	assert.Equal(t, flows.SessionStatusCompleted, session.Status())
+	assert.Equal(t, []string{"webhook_call", "resthook_call", "model_classify", "email_send", "airtime_create", "model_generate"}, requestTypes)
+	assert.Equal(t, eventTypes(inlineSprint), eventTypes(sprints...))
+	assert.NotEmpty(t, transferUUID)
+
+	for i, r := range session.Runs() {
+		for _, name := range []string{"webhook", "resthook", "intent", "transfer", "answer"} {
+			expected, actual := inline.Runs()[i].Results().Get(name), r.Results().Get(name)
+			if i == 0 {
+				require.NotNil(t, expected, "result %s of parent run", name)
+			}
+			if expected == nil {
+				assert.Nil(t, actual, "result %s of run %d", name, i)
+			} else if assert.NotNil(t, actual, "result %s of run %d", name, i) {
+				if name == "transfer" {
+					assert.Equal(t, string(transferUUID), actual.Value, "result %s of run %d", name, i)
+				} else {
+					assert.Equal(t, expected.Value, actual.Value, "result %s of run %d", name, i)
+					assert.Equal(t, expected.Category, actual.Category, "result %s of run %d", name, i)
+				}
+			}
+		}
+	}
+	assert.NotEmpty(t, session.Runs()[0].Results().Get("answer").Value)
 }
