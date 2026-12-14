@@ -261,6 +261,7 @@ func testActionType(t *testing.T, assetsJSON []byte, typeName string) {
 				}
 				return "", nil
 			}).
+			WithServiceRequestor(test.StoringRequestor).
 			Build()
 
 		// create session

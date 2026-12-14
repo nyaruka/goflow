@@ -2,15 +2,18 @@ package test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"text/template"
 
 	"github.com/nyaruka/gocommon/httpx"
+	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/gocommon/urns"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/engine"
+	"github.com/nyaruka/goflow/flows/requests"
 	"github.com/nyaruka/goflow/services/webhooks"
 	"github.com/nyaruka/goflow/test/services"
 )
@@ -50,5 +53,33 @@ func newEngine(httpClient *http.Client) flows.Engine {
 		WithClaimURN(func(ctx context.Context, sa flows.SessionAssets, c *core.Contact, u urns.URN) (bool, error) {
 			return !strings.Contains(u.Path(), "taken"), nil
 		}).
+		WithServiceRequestor(StoringRequestor).
 		Build()
+}
+
+// StoringRequestor makes requests as a host which stores them would, writing each request and its response as JSON
+// and reading them back, so that tests prove real requests and responses can be stored
+func StoringRequestor(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, request flows.ServiceRequest) (any, error) {
+	read, err := requests.Read(jsonx.MustMarshal(request))
+	if err != nil {
+		panic(fmt.Sprintf("error reading %s request: %s", request.Type(), err))
+	}
+
+	response := &flows.ServiceResponse{}
+	result, err := read.Do(ctx, svcs, sa)
+	if err != nil {
+		response.Error = flows.AsServiceError(err)
+	} else {
+		response.Result = result
+	}
+
+	response, err = requests.ReadResponse(request, jsonx.MustMarshal(response))
+	if err != nil {
+		panic(fmt.Sprintf("error reading %s response: %s", request.Type(), err))
+	}
+
+	if response.Error != nil {
+		return nil, response.Error
+	}
+	return response.Result, nil
 }

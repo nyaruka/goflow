@@ -146,6 +146,7 @@ func runFlow(assetsPath string, rawEnv []byte, rawContact *core.ContactEnvelope,
 		WithAirtimeServiceFactory(func(flows.SessionAssets) (flows.AirtimeService, error) {
 			return services.NewAirtime("RWF"), nil
 		}).
+		WithServiceRequestor(StoringRequestor).
 		Build()
 
 	var call *core.Call
