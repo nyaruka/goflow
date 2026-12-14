@@ -41,6 +41,14 @@ type pendingRequest struct {
 	isInitial  bool
 	steps      int
 	batchStart bool
+	pushedFlow *pendingFlow
+}
+
+// a flow pushed by an action before a service request on the same node, which is still to start
+type pendingFlow struct {
+	Flow          *assets.FlowReference `json:"flow"            validate:"required"`
+	ParentRunUUID core.RunUUID          `json:"parent_run_uuid" validate:"required,uuid"`
+	Terminal      bool                  `json:"terminal,omitempty"`
 }
 
 type session struct {
@@ -394,6 +402,19 @@ func (s *session) Respond(ctx context.Context, uuid flows.ServiceRequestUUID, re
 		return sprint, nil
 	}
 
+	if pending.pushedFlow != nil {
+		flow, err := s.assets.Flows().Get(pending.pushedFlow.Flow.UUID)
+		if err != nil {
+			s.fail(sprint, r, fmt.Sprintf("Can't continue with missing flow asset %s", pending.pushedFlow.Flow.UUID))
+			return sprint, nil
+		}
+		parent, err := s.getRun(pending.pushedFlow.ParentRunUUID)
+		if err != nil {
+			return sprint, err
+		}
+		s.PushFlow(flow, parent, pending.pushedFlow.Terminal)
+	}
+
 	step, node, err := r.PathLocation()
 	if err != nil {
 		s.fail(sprint, r, fmt.Sprintf("Unable to find location of service request: %s", err.Error()))
@@ -653,41 +674,36 @@ func (s *session) executeNode(ctx context.Context, sprint *sprint, r *run, node 
 	return s.pickNodeExit(ctx, sprint, r, node, step, false, logEvent)
 }
 
-// executes an action which makes a service request, either making the request or suspending the session at it
+// executes an action which makes a service request, by suspending the session at that request for the caller to make
 func (s *session) executeServiceCaller(ctx context.Context, sprint *sprint, r *run, step flows.Step, action flows.ServiceCaller, logEvent events.EventLogger) error {
 	request, err := action.PrepareRequest(ctx, r, step, logEvent)
 	if err != nil || request == nil {
 		return err
 	}
 
-	if s.canSuspend(r, request) {
-		s.pending = &pendingRequest{
-			uuid:       flows.ServiceRequestUUID(uuids.NewV7()),
-			request:    request,
-			runUUID:    r.UUID(),
-			actionUUID: action.UUID(),
-			actionType: action.Type(),
-			sprintUUID: sprint.uuid,
-			isInitial:  sprint.isInitial,
-			steps:      s.steps,
-			batchStart: s.batchStart,
-		}
-		return nil
+	s.pending = &pendingRequest{
+		uuid:       flows.ServiceRequestUUID(uuids.NewV7()),
+		request:    request,
+		runUUID:    r.UUID(),
+		actionUUID: action.UUID(),
+		actionType: action.Type(),
+		sprintUUID: sprint.uuid,
+		isInitial:  sprint.isInitial,
+		steps:      s.steps,
+		batchStart: s.batchStart,
 	}
 
-	response := s.engine.Services().Do(ctx, s.assets, request)
-	return action.CompleteRequest(ctx, r, step, request, response, logEvent)
-}
-
-// whether the session can be suspended at the given service request
-func (s *session) canSuspend(r *run, request flows.ServiceRequest) bool {
-	// a flow pushed by an earlier action on this node only exists until the sprint ends
+	// a flow pushed by an earlier action on this node only exists until the sprint ends, so it has to be kept with
+	// the request until the session continues
 	if s.pushedFlow != nil {
-		return false
+		s.pending.pushedFlow = &pendingFlow{
+			Flow:          s.pushedFlow.flow.Reference(false),
+			ParentRunUUID: s.pushedFlow.parentRun.UUID(),
+			Terminal:      s.pushedFlow.terminal,
+		}
+		s.pushedFlow = nil
 	}
-
-	suspend := s.engine.Options().SuspendRequest
-	return suspend != nil && suspend(r, request)
+	return nil
 }
 
 // picks the exit to use on the given node
@@ -786,6 +802,7 @@ type pendingEnvelope struct {
 	IsInitial  bool                     `json:"is_initial,omitempty"`
 	Steps      int                      `json:"steps"`
 	BatchStart bool                     `json:"batch_start,omitempty"`
+	PushedFlow *pendingFlow             `json:"pushed_flow,omitempty"`
 }
 
 // ReadSession decodes a session from the passed in JSON
@@ -858,6 +875,7 @@ func readSession(eng flows.Engine, sa flows.SessionAssets, data []byte, env envs
 			isInitial:  e.Pending.IsInitial,
 			steps:      e.Pending.Steps,
 			batchStart: e.Pending.BatchStart,
+			pushedFlow: e.Pending.PushedFlow,
 		}
 	}
 	if e.Resume != nil {
@@ -908,6 +926,7 @@ func (s *session) MarshalJSON() ([]byte, error) {
 			IsInitial:  s.pending.isInitial,
 			Steps:      s.pending.steps,
 			BatchStart: s.pending.batchStart,
+			PushedFlow: s.pending.pushedFlow,
 		}
 		if e.Pending.Request, err = jsonx.Marshal(s.pending.request); err != nil {
 			return nil, err

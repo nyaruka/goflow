@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -13,7 +12,6 @@ import (
 	"github.com/nyaruka/goflow/flows/engine"
 	"github.com/nyaruka/goflow/flows/requests"
 	"github.com/nyaruka/goflow/test"
-	"github.com/nyaruka/goflow/test/services"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -59,41 +57,6 @@ func TestServiceRequests(t *testing.T) {
 	// as are errors from the service itself
 	response = eng.Services().Do(ctx, sa, requests.NewModelGenerate(gpt.Reference(), "Translate to Spanish", "error", 100))
 	assert.NotNil(t, response.Error)
-}
-
-func TestServiceRequestor(t *testing.T) {
-	ctx := t.Context()
-	sa, _, _ := test.NewSessionBuilder().MustBuild()
-
-	var done []flows.ServiceRequest
-
-	// a host can make requests itself, here by recording them and then doing them as the engine would
-	eng := engine.NewBuilder().
-		WithModelServiceFactory(func(m *core.Model) (flows.ModelService, error) { return services.NewModel(), nil }).
-		WithServiceRequestor(func(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, r flows.ServiceRequest) (any, error) {
-			done = append(done, r)
-			return r.Do(ctx, svcs, sa)
-		}).
-		Build()
-
-	gpt := sa.Models().Get("14115c03-b4c5-49e2-b9ac-390c43e9d7ce")
-	request := requests.NewModelGenerate(gpt.Reference(), "Translate to French", "Hello", 100)
-
-	response := eng.Services().Do(ctx, sa, request)
-	assert.Nil(t, response.Error)
-	assert.Equal(t, &core.ModelResponse{Output: "H3110", Tokens: core.ModelTokens{Input: 45, Output: 78}}, response.Result)
-	assert.Equal(t, []flows.ServiceRequest{request}, done)
-
-	// and an error from making a request is part of its response, keeping the code of a service error
-	eng = engine.NewBuilder().
-		WithServiceRequestor(func(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, r flows.ServiceRequest) (any, error) {
-			return nil, fmt.Errorf("queueing: %w", flows.NewServiceError("queue is full", "queue:full"))
-		}).
-		Build()
-
-	response = eng.Services().Do(ctx, sa, request)
-	assert.Equal(t, flows.NewServiceError("queue is full", "queue:full"), response.Error)
-	assert.Nil(t, response.Result)
 }
 
 func TestServiceErrors(t *testing.T) {

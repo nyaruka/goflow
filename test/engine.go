@@ -10,6 +10,7 @@ import (
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/gocommon/urns"
+	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/engine"
@@ -29,18 +30,7 @@ func NewMockedEngine(mocks map[string][]*httpx.MockResponse) flows.Engine {
 	return newEngine(client)
 }
 
-// NewSuspendingEngine creates an engine instance for testing which suspends sessions at every service request, and
-// whose webhook calls are answered from the given mocks
-func NewSuspendingEngine(mocks map[string][]*httpx.MockResponse) flows.Engine {
-	client, _ := MockedHTTP(mocks)
-	return newBuilder(client).WithSuspendRequest(func(flows.Run, flows.ServiceRequest) bool { return true }).Build()
-}
-
 func newEngine(httpClient *http.Client) flows.Engine {
-	return newBuilder(httpClient).Build()
-}
-
-func newBuilder(httpClient *http.Client) *engine.Builder {
 	return engine.NewBuilder().
 		WithHTTPClient(httpClient).
 		WithMaxFieldChars(256).
@@ -64,32 +54,39 @@ func newBuilder(httpClient *http.Client) *engine.Builder {
 		WithClaimURN(func(ctx context.Context, sa flows.SessionAssets, c *core.Contact, u urns.URN) (bool, error) {
 			return !strings.Contains(u.Path(), "taken"), nil
 		}).
-		WithServiceRequestor(StoringRequestor)
+		Build()
 }
 
-// StoringRequestor makes requests as a host which stores them would, writing each request and its response as JSON
-// and reading them back, so that tests prove real requests and responses can be stored
-func StoringRequestor(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, request flows.ServiceRequest) (any, error) {
-	read, err := requests.Read(jsonx.MustMarshal(request))
-	if err != nil {
-		panic(fmt.Sprintf("error reading %s request: %s", request.Type(), err))
-	}
+// MakeRequests makes each service request the given session is suspended at, as a host which stores them would, and
+// continues the session with its response, until it's no longer suspended. Each request and response is written as
+// JSON and read back, and so is the session while the request is made, so that tests prove they can all be stored. It
+// returns the session as read back, and the given sprint joined with the parts which followed it.
+func MakeRequests(ctx context.Context, session flows.Session, sprint flows.Sprint) (flows.Session, flows.Sprint, error) {
+	for session.PendingRequest() != nil {
+		var err error
+		session, err = session.Engine().ReadSession(session.Assets(), jsonx.MustMarshal(session), session.Environment(), session.Contact(), session.Call(), assets.IgnoreMissing)
+		if err != nil {
+			return nil, nil, fmt.Errorf("error reading suspended session: %w", err)
+		}
 
-	response := &flows.ServiceResponse{}
-	result, err := read.Do(ctx, svcs, sa)
-	if err != nil {
-		response.Error = flows.AsServiceError(err)
-	} else {
-		response.Result = result
-	}
+		pending := session.PendingRequest()
 
-	response, err = requests.ReadResponse(request, jsonx.MustMarshal(response))
-	if err != nil {
-		panic(fmt.Sprintf("error reading %s response: %s", request.Type(), err))
-	}
+		request, err := requests.Read(jsonx.MustMarshal(pending.Request))
+		if err != nil {
+			return nil, nil, fmt.Errorf("error reading %s request: %w", pending.Request.Type(), err)
+		}
 
-	if response.Error != nil {
-		return nil, response.Error
+		response, err := requests.ReadResponse(request, jsonx.MustMarshal(session.Engine().Services().Do(ctx, session.Assets(), request)))
+		if err != nil {
+			return nil, nil, fmt.Errorf("error reading %s response: %w", request.Type(), err)
+		}
+
+		next, err := session.Respond(ctx, pending.UUID, response)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		sprint = engine.JoinSprints(sprint, next)
 	}
-	return response.Result, nil
+	return session, sprint, nil
 }

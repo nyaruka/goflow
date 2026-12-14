@@ -493,9 +493,12 @@ func CreateTestSession(testServerURL string, redact envs.RedactionPolicy) (flows
 		Build()
 	eng := NewEngine()
 
-	session, _, err := eng.NewSession(ctx, sa, env, contact, trigger, nil)
+	session, sprint, err := eng.NewSession(ctx, sa, env, contact, trigger, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error starting test session: %w", err)
+	}
+	if session, _, err = MakeRequests(ctx, session, sprint); err != nil {
+		return nil, nil, fmt.Errorf("error making test session requests: %w", err)
 	}
 
 	// read our resume
@@ -504,8 +507,13 @@ func CreateTestSession(testServerURL string, redact envs.RedactionPolicy) (flows
 		return nil, nil, fmt.Errorf("error reading resume: %w", err)
 	}
 
-	sprint, err := session.Resume(ctx, resume)
-	return session, sprint.Events(), err
+	if sprint, err = session.Resume(ctx, resume); err != nil {
+		return nil, nil, err
+	}
+	if session, sprint, err = MakeRequests(ctx, session, sprint); err != nil {
+		return nil, nil, fmt.Errorf("error making test session requests: %w", err)
+	}
+	return session, sprint.Events(), nil
 }
 
 // CreateTestVoiceSession creates a standard example session for testing voice flows and actions
@@ -541,8 +549,11 @@ func CreateTestVoiceSession(testServerURL string) (flows.Session, []events.Event
 	if err != nil {
 		return nil, nil, fmt.Errorf("error starting test voice session: %w", err)
 	}
+	if session, sprint, err = MakeRequests(context.Background(), session, sprint); err != nil {
+		return nil, nil, fmt.Errorf("error making test voice session requests: %w", err)
+	}
 
-	return session, sprint.Events(), err
+	return session, sprint.Events(), nil
 }
 
 // CreateSessionAssets creates assets from given JSON
@@ -587,6 +598,7 @@ type SessionBuilder struct {
 	contactURN  urns.URN
 	triggerMsg  string
 	batch       bool
+	suspended   bool
 }
 
 func NewSessionBuilder() *SessionBuilder {
@@ -644,6 +656,12 @@ func (b *SessionBuilder) WithMocks(mocks map[string][]*httpx.MockResponse) *Sess
 // WithEngine builds the session with the given engine
 func (b *SessionBuilder) WithEngine(eng flows.Engine) *SessionBuilder {
 	b.engine = eng
+	return b
+}
+
+// KeepSuspended leaves the session suspended at its first service request, rather than making its requests
+func (b *SessionBuilder) KeepSuspended() *SessionBuilder {
+	b.suspended = true
 	return b
 }
 
@@ -727,6 +745,11 @@ func (b *SessionBuilder) Build() (flows.SessionAssets, flows.Session, flows.Spri
 	}
 
 	s, sp, err := b.engine.NewSession(context.Background(), sa, b.env, contact, trigger, nil)
+	if err != nil || b.suspended {
+		return sa, s, sp, err
+	}
+
+	s, sp, err = MakeRequests(context.Background(), s, sp)
 	return sa, s, sp, err
 }
 
@@ -759,8 +782,11 @@ func ResumeSession(session flows.Session, sa flows.SessionAssets, msgText string
 	msg := core.NewMsgIn(urns.NilURN, nil, msgText, nil, "", nil)
 
 	sprint, err := session.Resume(ctx, resumes.NewMsg(events.NewMsgReceived(msg, "", "")))
+	if err != nil {
+		return nil, nil, err
+	}
 
-	return session, sprint, err
+	return MakeRequests(ctx, session, sprint)
 }
 
 // EventLog is a utility for testing things which take an event logger function

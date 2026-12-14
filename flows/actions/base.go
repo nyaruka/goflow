@@ -83,7 +83,9 @@ func serviceErrorEvent(e *flows.ServiceError) *events.Error {
 	return evt
 }
 
-// executes an action which calls a service, by doing its request with the engine's own services
+// executes an action which calls a service, by doing its request with the engine's own services. Sessions don't
+// execute these actions this way, since they suspend at the request for the caller to make it, so this is only for
+// executing an action by itself.
 func executeServiceCaller(ctx context.Context, a flows.ServiceCaller, run flows.Run, step flows.Step, log events.EventLogger) error {
 	request, err := a.PrepareRequest(ctx, run, step, log)
 	if err != nil || request == nil {

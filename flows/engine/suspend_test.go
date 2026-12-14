@@ -81,18 +81,19 @@ func withAction(assetsJSON []byte, idx string, action string) []byte {
 	return test.JSONReplace(assetsJSON, []string{"flows", "[0]", "nodes", "[0]", "actions", idx}, []byte(action))
 }
 
-func newSuspendingEngine(maxSteps int) flows.Engine {
-	return newEngine(true, maxSteps)
+func newEngine(maxSteps int) flows.Engine {
+	return engine.NewBuilder().
+		WithModelServiceFactory(func(*core.Model) (flows.ModelService, error) { return services.NewModel(), nil }).
+		WithMaxStepsPerSprint(maxSteps).
+		Build()
 }
 
-func newEngine(suspend bool, maxSteps int) flows.Engine {
-	b := engine.NewBuilder().
-		WithModelServiceFactory(func(*core.Model) (flows.ModelService, error) { return services.NewModel(), nil }).
-		WithMaxStepsPerSprint(maxSteps)
-	if suspend {
-		b = b.WithSuspendRequest(func(flows.Run, flows.ServiceRequest) bool { return true })
-	}
-	return b.Build()
+// starts a session and makes its requests with engine.MakeRequests, without storing it in between
+func newDirectSession(t *testing.T, b *test.SessionBuilder) (flows.Session, flows.Sprint) {
+	_, session, sprint := b.KeepSuspended().MustBuild()
+	sprint, err := engine.MakeRequests(t.Context(), session, sprint)
+	require.NoError(t, err)
+	return session, sprint
 }
 
 func eventTypes(sprints ...flows.Sprint) []string {
@@ -141,21 +142,21 @@ func respondUntilDone(t *testing.T, session flows.Session, sa flows.SessionAsset
 }
 
 func newSession(eng flows.Engine, assetsJSON []byte) (flows.SessionAssets, flows.Session, flows.Sprint) {
-	return test.NewSessionBuilder().WithEngine(eng).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID).MustBuild()
+	return test.NewSessionBuilder().WithEngine(eng).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID).KeepSuspended().MustBuild()
 }
 
 func TestSuspendAtRequest(t *testing.T) {
 	ctx := t.Context()
 
-	// an engine that makes requests itself runs the flow in a single sprint
-	_, inline, inlineSprint := newSession(newEngine(false, 100), []byte(requestsAssets))
+	// making each request as soon as the session suspends gives the whole sprint
+	inline, inlineSprint := newDirectSession(t, test.NewSessionBuilder().WithEngine(newEngine(100)).WithAssetsJSON([]byte(requestsAssets)).WithFlow(requestsFlowUUID))
 
 	assert.Equal(t, flows.SessionStatusCompleted, inline.Status())
 	assert.Nil(t, inline.PendingRequest())
 	assert.Equal(t, []string{"run_started", "msg_created", "llm_called", "run_result_changed", "msg_created", "run_ended"}, eventTypes(inlineSprint))
 
-	// an engine that suspends at them ends the sprint at the request, after the actions before it
-	eng := newSuspendingEngine(100)
+	// but the sprint ends at the request, after the actions before it
+	eng := newEngine(100)
 	sa, session, sprint1 := newSession(eng, []byte(requestsAssets))
 
 	assert.Equal(t, flows.SessionStatusActive, session.Status())
@@ -196,7 +197,7 @@ func TestSuspendAtRequest(t *testing.T) {
 	assert.Equal(t, flows.SessionStatusCompleted, session.Status())
 	assert.Nil(t, session.PendingRequest())
 
-	// with the same events, results and sprint count as when the engine made the request itself
+	// with the same events, results and sprint count as when the request was made straight away
 	assert.Equal(t, eventTypes(inlineSprint), eventTypes(sprint1, sprint2))
 	assert.Equal(t, inline.Runs()[0].Results().Get("answer").Value, session.Runs()[0].Results().Get("answer").Value)
 	assert.Equal(t, inline.Sprints(), session.Sprints())
@@ -211,7 +212,7 @@ func TestSuspendAtRequest(t *testing.T) {
 }
 
 func TestSuspendAtRequestErrors(t *testing.T) {
-	sa, session, _ := newSession(newSuspendingEngine(100), []byte(requestsAssets))
+	sa, session, _ := newSession(newEngine(100), []byte(requestsAssets))
 	session = reloadSession(t, session, sa)
 
 	// e.g. the caller timed out waiting for it
@@ -245,7 +246,7 @@ func TestSuspendAtRequestFlowChanged(t *testing.T) {
 	}
 
 	for _, tc := range tcs {
-		eng := newSuspendingEngine(100)
+		eng := newEngine(100)
 		sa, session, _ := newSession(eng, []byte(requestsAssets))
 		pending := session.PendingRequest()
 		response := doRequest(t, eng, sa, pending)
@@ -268,12 +269,12 @@ func TestSuspendAtRequestInBatchStart(t *testing.T) {
 	// a group broadcast after the LLM call, which a batch start isn't allowed to make
 	assetsJSON := withAction([]byte(requestsAssets), "[2]", `{"type": "send_broadcast", "uuid": "d2f852ec-7b4e-457f-ae7f-f8b243c49ff5", "contact_query": "name = Bob", "text": "Hi all"}`)
 
-	_, inline, inlineSprint := test.NewSessionBuilder().WithEngine(newEngine(false, 100)).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID).WithBatchTrigger().MustBuild()
+	inline, inlineSprint := newDirectSession(t, test.NewSessionBuilder().WithEngine(newEngine(100)).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID).WithBatchTrigger())
 	require.Equal(t, flows.SessionStatusCompleted, inline.Status())
 	assert.Equal(t, []string{"Can't send broadcasts to groups during batch starts"}, batchErrors(inlineSprint))
 
 	// the batch start is still blocked once the session has been stored and read back while the request was made
-	sa, session, sprint := test.NewSessionBuilder().WithEngine(newSuspendingEngine(100)).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID).WithBatchTrigger().MustBuild()
+	sa, session, sprint := test.NewSessionBuilder().WithEngine(newEngine(100)).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID).WithBatchTrigger().KeepSuspended().MustBuild()
 	session, sprints := respondUntilDone(t, session, sa, sprint, 10)
 
 	assert.Equal(t, flows.SessionStatusCompleted, session.Status())
@@ -327,7 +328,7 @@ func TestSuspendAtRequestInResume(t *testing.T) {
 	}`))
 	assetsJSON = test.JSONReplace(assetsJSON, []string{"flows", "[0]", "type"}, []byte(`"messaging"`))
 
-	eng := newSuspendingEngine(100)
+	eng := newEngine(100)
 	sa, session, sprint1 := newSession(eng, assetsJSON)
 	require.Equal(t, flows.SessionStatusWaiting, session.Status())
 
@@ -354,31 +355,50 @@ func TestSuspendAtRequestInResume(t *testing.T) {
 }
 
 func TestSuspendAtRequestAfterEnterFlow(t *testing.T) {
-	// the node enters a subflow before making the request, so the request is made inline
+	// the node enters a subflow before making the request, so the subflow is kept with the request until it starts
 	assetsJSON := withAction([]byte(requestsAssets), "[0]", `{"type": "enter_flow", "uuid": "9d9290a7-3713-4c22-8821-4af0a64c0821", "flow": {"uuid": "a8d27b94-d3d0-4a96-8074-0f162f342195", "name": "Child"}}`)
 
-	_, inline, inlineSprint := newSession(newEngine(false, 100), assetsJSON)
+	inline, inlineSprint := newDirectSession(t, test.NewSessionBuilder().WithEngine(newEngine(100)).WithAssetsJSON(assetsJSON).WithFlow(requestsFlowUUID))
 	require.Equal(t, flows.SessionStatusCompleted, inline.Status())
 
-	_, session, sprint := newSession(newSuspendingEngine(100), assetsJSON)
+	sa, session, sprint := newSession(newEngine(100), assetsJSON)
+	require.NotNil(t, session.PendingRequest())
+	assert.Len(t, session.Runs(), 1)
 
-	assert.Nil(t, session.PendingRequest())
+	session, sprints := respondUntilDone(t, session, sa, sprint, 10)
+
 	assert.Equal(t, flows.SessionStatusCompleted, session.Status())
-	assert.Equal(t, eventTypes(inlineSprint), eventTypes(sprint))
-	assert.Contains(t, eventTypes(sprint), "llm_called")
+	assert.Equal(t, eventTypes(inlineSprint), eventTypes(sprints...))
+	assert.Equal(t, []string{"llm_called", "run_result_changed", "run_started", "msg_created", "run_ended"}, eventTypes(sprints[1])[:5])
 	assert.Len(t, session.Runs(), 2)
+}
+
+func TestSuspendAtRequestAfterEnterFlowRemoved(t *testing.T) {
+	assetsJSON := withAction([]byte(requestsAssets), "[0]", `{"type": "enter_flow", "uuid": "9d9290a7-3713-4c22-8821-4af0a64c0821", "flow": {"uuid": "a8d27b94-d3d0-4a96-8074-0f162f342195", "name": "Child"}}`)
+
+	eng := newEngine(100)
+	sa, session, _ := newSession(eng, assetsJSON)
+	pending := session.PendingRequest()
+	response := doRequest(t, eng, sa, pending)
+
+	// the subflow is deleted while the request is made
+	changedSA, err := test.CreateSessionAssets(test.JSONReplace(assetsJSON, []string{"flows", "[1]", "uuid"}, []byte(`"f1c5a2ab-3b8f-4a11-9d6b-6b1f7a2e0c33"`)), "")
+	require.NoError(t, err)
+
+	session = reloadSession(t, session, changedSA)
+	sprint, err := session.Respond(t.Context(), pending.UUID, response)
+	require.NoError(t, err)
+
+	assert.Equal(t, flows.SessionStatusFailed, session.Status())
+	assert.Equal(t, "Can't continue with missing flow asset a8d27b94-d3d0-4a96-8074-0f162f342195", sprint.Events()[0].(*events.Failure).Text)
 }
 
 func TestSuspendAtRequestStepLimit(t *testing.T) {
 	// the node with the LLM call loops back to itself, so the flow never reaches a wait
 	assetsJSON := test.JSONReplace([]byte(requestsAssets), []string{"flows", "[0]", "nodes", "[0]", "exits", "[0]", "destination_uuid"}, []byte(`"32bc60ad-5c86-465e-a6b8-049c44ecce49"`))
 
-	// inline the step limit stops the loop within a sprint
-	_, inline, _ := newSession(newEngine(false, 5), assetsJSON)
-	assert.Equal(t, flows.SessionStatusFailed, inline.Status())
-
-	// suspended, steps are counted across the responses, so the loop makes the same number of requests
-	sa, session, sprint := newSession(newSuspendingEngine(5), assetsJSON)
+	// steps are counted across the responses, so the step limit stops the loop within a sprint
+	sa, session, sprint := newSession(newEngine(5), assetsJSON)
 	session, sprints := respondUntilDone(t, session, sa, sprint, 100)
 
 	assert.Equal(t, flows.SessionStatusFailed, session.Status())
@@ -478,14 +498,16 @@ func TestSuspendAtEachRequestType(t *testing.T) {
 	}
 
 	build := func(eng flows.Engine) (flows.SessionAssets, flows.Session, flows.Sprint) {
-		return test.NewSessionBuilder().WithEngine(eng).WithAssetsJSON([]byte(allRequestsAssets)).WithFlow("5c3a2b2a-6b4e-4b1e-9c4e-1f2d8a1c7b01").MustBuild()
+		return test.NewSessionBuilder().WithEngine(eng).WithAssetsJSON([]byte(allRequestsAssets)).WithFlow("5c3a2b2a-6b4e-4b1e-9c4e-1f2d8a1c7b01").KeepSuspended().MustBuild()
 	}
 
 	_, inline, inlineSprint := build(test.NewMockedEngine(newMocks()))
+	inlineSprint, err := engine.MakeRequests(t.Context(), inline, inlineSprint)
+	require.NoError(t, err)
 	require.Equal(t, flows.SessionStatusCompleted, inline.Status())
 
-	// suspended at each request, and stored and read back each time before responding
-	sa, session, sprint := build(test.NewSuspendingEngine(newMocks()))
+	// stored and read back each time before responding
+	sa, session, sprint := build(test.NewMockedEngine(newMocks()))
 	sprints := []flows.Sprint{sprint}
 	var requestTypes []string
 	var transferUUID events.EventUUID

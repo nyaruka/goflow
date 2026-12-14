@@ -149,19 +149,6 @@ func (b *Builder) WithAirtimeServiceFactory(f AirtimeServiceFactory) *Builder {
 	return b
 }
 
-// WithServiceRequestor sets what makes service requests, in place of the engine making them with its own services
-func (b *Builder) WithServiceRequestor(r ServiceRequestor) *Builder {
-	b.eng.services.requestor = r
-	return b
-}
-
-// WithSuspendRequest sets what decides whether a session is suspended at a service request, leaving it for the caller
-// to make
-func (b *Builder) WithSuspendRequest(fn flows.SuspendRequestCallback) *Builder {
-	b.eng.options.SuspendRequest = fn
-	return b
-}
-
 // WithMaxStepsPerSprint sets the maximum number of steps allowed in a single sprint
 func (b *Builder) WithMaxStepsPerSprint(max int) *Builder {
 	b.eng.options.MaxStepsPerSprint = max
