@@ -83,14 +83,15 @@ func serviceErrorEvent(e *flows.ServiceError) *events.Error {
 	return evt
 }
 
-// executes an action which calls a service, by doing its request with the engine's own services
+// executes an action which calls a service by making its request directly, for executing an action outside a session,
+// e.g. by the docs generator
 func executeServiceCaller(ctx context.Context, a flows.ServiceCaller, run flows.Run, step flows.Step, log events.EventLogger) error {
 	request, err := a.PrepareRequest(ctx, run, step, log)
 	if err != nil || request == nil {
 		return err
 	}
 
-	response := run.Session().Engine().Services().Do(ctx, run.Session().Assets(), request)
+	response := flows.DoRequest(ctx, run.Session().Engine().Services(), run.Session().Assets(), request)
 
 	return a.CompleteRequest(ctx, run, step, request, response, log)
 }

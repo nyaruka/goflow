@@ -10,6 +10,7 @@ import (
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/jsonx"
 	"github.com/nyaruka/gocommon/urns"
+	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/engine"
@@ -53,33 +54,32 @@ func newEngine(httpClient *http.Client) flows.Engine {
 		WithClaimURN(func(ctx context.Context, sa flows.SessionAssets, c *core.Contact, u urns.URN) (bool, error) {
 			return !strings.Contains(u.Path(), "taken"), nil
 		}).
-		WithServiceRequestor(StoringRequestor).
 		Build()
 }
 
-// StoringRequestor makes requests as a host which stores them would, writing each request and its response as JSON
-// and reading them back, so that tests prove real requests and responses can be stored
-func StoringRequestor(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, request flows.ServiceRequest) (any, error) {
-	read, err := requests.Read(jsonx.MustMarshal(request))
-	if err != nil {
-		panic(fmt.Sprintf("error reading %s request: %s", request.Type(), err))
-	}
+// MakeRequests makes each service request the given session is suspended at and continues it with the response,
+// storing the session and response as JSON and reading them back each time, so that tests prove they can be stored.
+func MakeRequests(ctx context.Context, session flows.Session, sprint flows.Sprint) (flows.Session, flows.Sprint, error) {
+	for session.PendingRequest() != nil {
+		var err error
+		session, err = session.Engine().ReadSession(session.Assets(), jsonx.MustMarshal(session), session.Environment(), session.Contact(), session.Call(), assets.IgnoreMissing)
+		if err != nil {
+			return nil, nil, fmt.Errorf("error reading suspended session: %w", err)
+		}
 
-	response := &flows.ServiceResponse{}
-	result, err := read.Do(ctx, svcs, sa)
-	if err != nil {
-		response.Error = flows.AsServiceError(err)
-	} else {
-		response.Result = result
-	}
+		pending := session.PendingRequest()
 
-	response, err = requests.ReadResponse(request, jsonx.MustMarshal(response))
-	if err != nil {
-		panic(fmt.Sprintf("error reading %s response: %s", request.Type(), err))
-	}
+		response, err := requests.ReadResponse(pending.Request, jsonx.MustMarshal(flows.DoRequest(ctx, session.Engine().Services(), session.Assets(), pending.Request)))
+		if err != nil {
+			return nil, nil, fmt.Errorf("error reading %s response: %w", pending.Request.Type(), err)
+		}
 
-	if response.Error != nil {
-		return nil, response.Error
+		next, err := session.Respond(ctx, pending.UUID, response)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		sprint = engine.JoinSprints(sprint, next)
 	}
-	return response.Result, nil
+	return session, sprint, nil
 }

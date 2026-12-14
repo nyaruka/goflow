@@ -42,9 +42,9 @@
                 }
             },
             {
-                "uuid": "01969b47-4fbb-76f8-9729-57745fb13b06",
+                "uuid": "01969b47-53a3-76f8-9d79-c694bc69dcd1",
                 "type": "email_sent",
-                "created_on": "2025-05-04T12:31:05.123456789Z",
+                "created_on": "2025-05-04T12:31:06.123456789Z",
                 "to": [
                     "bob@example.com"
                 ],
@@ -130,9 +130,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-3c33-76f8-a7eb-cc4cc9ec3e6b",
                 "type": "email_sent",
-                "created_on": "2025-05-04T12:30:59.123456789Z",
+                "created_on": "2025-05-04T12:31:00.123456789Z",
                 "to": [
                     "bob@example.com"
                 ],
@@ -260,9 +260,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-3c33-76f8-a7eb-cc4cc9ec3e6b",
                 "type": "email_sent",
-                "created_on": "2025-05-04T12:30:59.123456789Z",
+                "created_on": "2025-05-04T12:31:00.123456789Z",
                 "to": [
                     "bob@example.com"
                 ],
@@ -318,9 +318,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-3c33-76f8-a7eb-cc4cc9ec3e6b",
                 "type": "email_sent",
-                "created_on": "2025-05-04T12:30:59.123456789Z",
+                "created_on": "2025-05-04T12:31:00.123456789Z",
                 "to": [
                     "bob@example.com"
                 ],
@@ -367,9 +367,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-3c33-76f8-a7eb-cc4cc9ec3e6b",
                 "type": "error",
-                "created_on": "2025-05-04T12:30:59.123456789Z",
+                "created_on": "2025-05-04T12:31:00.123456789Z",
                 "text": "Unable to send email: oops can't send"
             }
         ],
@@ -410,9 +410,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-3c33-76f8-a7eb-cc4cc9ec3e6b",
                 "type": "error",
-                "created_on": "2025-05-04T12:30:59.123456789Z",
+                "created_on": "2025-05-04T12:31:00.123456789Z",
                 "text": "Unable to send email: workspace has no SMTP settings for sending email"
             }
         ],

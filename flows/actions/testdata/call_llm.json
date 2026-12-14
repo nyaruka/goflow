@@ -130,9 +130,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-3c33-76f8-a7eb-cc4cc9ec3e6b",
                 "type": "llm_called",
-                "created_on": "2025-05-04T12:30:59.123456789Z",
+                "created_on": "2025-05-04T12:31:00.123456789Z",
                 "llm": {
                     "uuid": "51ade705-8338-40a9-8a77-37657a936966",
                     "name": "Claude"
@@ -201,9 +201,9 @@
                 }
             },
             {
-                "uuid": "01969b47-401b-76f8-a7eb-cc4cc9ec3e6b",
+                "uuid": "01969b47-4403-76f8-aac5-d9d0ae409dbe",
                 "type": "error",
-                "created_on": "2025-05-04T12:31:01.123456789Z",
+                "created_on": "2025-05-04T12:31:02.123456789Z",
                 "text": "no service for you"
             }
         ],

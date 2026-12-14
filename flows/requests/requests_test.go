@@ -131,7 +131,7 @@ func TestRoundTrips(t *testing.T) {
 
 	// a request done for real can be read back too
 	request := requests.NewModelGenerate(gpt.Reference(), "Translate to French", "Hello", 100)
-	response := eng.Services().Do(ctx, sa, request)
+	response := flows.DoRequest(ctx, eng.Services(), sa, request)
 	require.Nil(t, response.Error)
 
 	test.AssertEqualJSON(t, []byte(`{

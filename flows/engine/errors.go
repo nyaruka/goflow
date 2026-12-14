@@ -6,6 +6,7 @@ const (
 	ErrorResumeNonWaitingSession int = 101
 	ErrorResumeNoWaitingRun      int = 102
 	ErrorResumeRejectedByWait    int = 103
+	ErrorRespondNotPending       int = 104
 )
 
 type Error struct {

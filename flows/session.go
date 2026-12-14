@@ -77,6 +77,8 @@ type Session interface {
 	PushFlow(Flow, Run, bool)
 
 	Resume(context.Context, Resume) (Sprint, error)
+	Respond(context.Context, ServiceRequestUUID, *ServiceResponse) (Sprint, error)
+	PendingRequest() *PendingRequest
 	Runs() []Run
 	ParentRun() RunSummary
 	CurrentContext() *types.XObject

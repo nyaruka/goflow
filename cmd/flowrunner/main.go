@@ -175,6 +175,9 @@ func RunFlow(eng flows.Engine, assetsPath string, flowUUID assets.FlowUUID, init
 	if err != nil {
 		return nil, err
 	}
+	if sprint, err = engine.MakeRequests(ctx, session, sprint); err != nil {
+		return nil, err
+	}
 
 	printEvents(sprint.Events(), out)
 	scanner := bufio.NewScanner(in)
@@ -211,6 +214,9 @@ func RunFlow(eng flows.Engine, assetsPath string, flowUUID assets.FlowUUID, init
 
 		sprint, err := session.Resume(ctx, resume)
 		if err != nil {
+			return nil, err
+		}
+		if sprint, err = engine.MakeRequests(ctx, session, sprint); err != nil {
 			return nil, err
 		}
 

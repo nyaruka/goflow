@@ -261,11 +261,13 @@ func testActionType(t *testing.T, assetsJSON []byte, typeName string) {
 				}
 				return "", nil
 			}).
-			WithServiceRequestor(test.StoringRequestor).
 			Build()
 
 		// create session
 		session, sprint, err := eng.NewSession(t.Context(), sa, env, contact, trigger, call)
+		require.NoError(t, err)
+
+		session, sprint, err = test.MakeRequests(t.Context(), session, sprint)
 		require.NoError(t, err)
 
 		// check all http mocks were used
@@ -1131,6 +1133,9 @@ func TestCallWebhookAlwaysUpdatesWebhook(t *testing.T) {
 	contact := core.NewEmptyContact(sa, "Bob", i18n.Language("eng"), nil)
 
 	session, sprint, err := eng.NewSession(t.Context(), sa, env, contact, triggers.NewBuilder(flow).Manual().Build(), nil)
+	require.NoError(t, err)
+
+	session, sprint, err = test.MakeRequests(t.Context(), session, sprint)
 	require.NoError(t, err)
 
 	// first action made its call, second action never did

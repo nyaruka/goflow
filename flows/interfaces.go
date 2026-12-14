@@ -45,6 +45,9 @@ type CaseUUID uuids.UUID
 // ActionUUID is the UUID of an action
 type ActionUUID uuids.UUID
 
+// ServiceRequestUUID is the UUID of a service request at which a session is suspended
+type ServiceRequestUUID uuids.UUID
+
 // ExitUUID is the UUID of a node exit
 type ExitUUID uuids.UUID
 
@@ -122,7 +125,8 @@ type Action interface {
 	Inspect(func(assets.Reference), func(string), func(*ResultInfo))
 }
 
-// ServiceCaller is an action which calls a service through a request, which is data that could be done somewhere else
+// ServiceCaller is an action which calls a service through a request. A session is suspended at the request for the
+// caller to make, and continues when the caller responds.
 type ServiceCaller interface {
 	Action
 

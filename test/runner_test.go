@@ -146,7 +146,6 @@ func runFlow(assetsPath string, rawEnv []byte, rawContact *core.ContactEnvelope,
 		WithAirtimeServiceFactory(func(flows.SessionAssets) (flows.AirtimeService, error) {
 			return services.NewAirtime("RWF"), nil
 		}).
-		WithServiceRequestor(StoringRequestor).
 		Build()
 
 	var call *core.Call
@@ -156,6 +155,9 @@ func runFlow(assetsPath string, rawEnv []byte, rawContact *core.ContactEnvelope,
 
 	session, sprint, err := eng.NewSession(ctx, sa, env, contact, trigger, call)
 	if err != nil {
+		return runResult{}, err
+	}
+	if session, sprint, err = MakeRequests(ctx, session, sprint); err != nil {
 		return runResult{}, err
 	}
 
@@ -193,6 +195,9 @@ func runFlow(assetsPath string, rawEnv []byte, rawContact *core.ContactEnvelope,
 
 		sprint, err = session.Resume(ctx, resume)
 		if err != nil {
+			return runResult{}, err
+		}
+		if session, sprint, err = MakeRequests(ctx, session, sprint); err != nil {
 			return runResult{}, err
 		}
 	}
