@@ -92,7 +92,7 @@
             {
                 "uuid": "01969b47-307b-76f8-b774-0a98171a0712",
                 "type": "airtime_created",
-                "created_on": "2025-05-04T12:30:57.123456789Z",
+                "created_on": "2025-05-04T12:30:59.123456789Z",
                 "external_id": "4ZJR8BT9MF",
                 "sender": "tel:+17035550111",
                 "recipient": "tel:+12065550100",
@@ -161,7 +161,7 @@
             {
                 "uuid": "01969b47-307b-76f8-b774-0a98171a0712",
                 "type": "airtime_created",
-                "created_on": "2025-05-04T12:30:57.123456789Z",
+                "created_on": "2025-05-04T12:30:59.123456789Z",
                 "external_id": "4ZJR8BT9MF",
                 "sender": "tel:+17035550112",
                 "recipient": "tel:+17035550105",

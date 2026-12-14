@@ -13,36 +13,36 @@ func TestModelService(t *testing.T) {
 	ctx := t.Context()
 
 	// plain input is echoed with instructions
-	resp, err := svc.Response(ctx, "Summarize", "Hello", 100)
+	resp, err := svc.Generate(ctx, "Summarize", "Hello", 100)
 	assert.NoError(t, err)
 	assert.Equal(t, "You asked:\n\nSummarize\n\nHello", resp.Output)
 
 	// instructions starting with "Translate" leetify the whole input
-	resp, err = svc.Response(ctx, "Translate to Spanish", "Hello", 100)
+	resp, err = svc.Generate(ctx, "Translate to Spanish", "Hello", 100)
 	assert.NoError(t, err)
 	assert.Equal(t, "H3110", resp.Output)
 
 	// placeholder markup is preserved
-	resp, err = svc.Response(ctx, "Translate to Spanish", `Hi <x id="1"/>, it's <x id="2" />`, 100)
+	resp, err = svc.Generate(ctx, "Translate to Spanish", `Hi <x id="1"/>, it's <x id="2" />`, 100)
 	assert.NoError(t, err)
 	assert.Equal(t, `H1 <x id="1"/>, 17'5 <x id="2" />`, resp.Output)
 
 	// lower-case "translate" does NOT trigger — only the capitalized prefix
-	resp, err = svc.Response(ctx, "please translate this", "Hello", 100)
+	resp, err = svc.Generate(ctx, "please translate this", "Hello", 100)
 	assert.NoError(t, err)
 	assert.Equal(t, "You asked:\n\nplease translate this\n\nHello", resp.Output)
 
 	// values exactly equal to "untranslatable" become "<CANT>"
-	resp, err = svc.Response(ctx, "Translate to Spanish", "untranslatable", 100)
+	resp, err = svc.Generate(ctx, "Translate to Spanish", "untranslatable", 100)
 	assert.NoError(t, err)
 	assert.Equal(t, "<CANT>", resp.Output)
 
 	// values exactly equal to "error" cause the service to error
-	_, err = svc.Response(ctx, "Translate to Spanish", "error", 100)
+	_, err = svc.Generate(ctx, "Translate to Spanish", "error", 100)
 	assert.EqualError(t, err, "simulated model error")
 
 	// Categorize instructions pick the last word
-	resp, err = svc.Response(ctx, "Categorize into [A, B, C]", "input", 100)
+	resp, err = svc.Generate(ctx, "Categorize into [A, B, C]", "input", 100)
 	assert.NoError(t, err)
 	assert.Equal(t, "C", resp.Output)
 
@@ -92,7 +92,7 @@ func TestMockModel(t *testing.T) {
 	)
 	assert.True(t, svc.HasUnused())
 
-	resp, err := svc.Response(ctx, "Translate to French", "Hello", 100)
+	resp, err := svc.Generate(ctx, "Translate to French", "Hello", 100)
 	assert.NoError(t, err)
 	assert.Equal(t, &core.ModelResponse{Output: "Bonjour", Tokens: core.ModelTokens{Input: 12, Output: 3}}, resp)
 
@@ -122,12 +122,12 @@ func TestMockModel(t *testing.T) {
 	}, svc.Calls())
 
 	// running out of results, or a result that doesn't fit the call, is a test setup mistake
-	assert.PanicsWithValue(t, "missing mock model result for call with input 'Hi'", func() { svc.Response(ctx, "Summarize", "Hi", 100) })
+	assert.PanicsWithValue(t, "missing mock model result for call with input 'Hi'", func() { svc.Generate(ctx, "Summarize", "Hi", 100) })
 	assert.Panics(t, func() {
 		services.NewMockModel(&services.MockModelResult{Option: "Cars"}).Classify(ctx, "Hi", options)
 	})
 	assert.Panics(t, func() {
-		services.NewMockModel(&services.MockModelResult{Option: "Cars"}).Response(ctx, "Summarize", "Hi", 100)
+		services.NewMockModel(&services.MockModelResult{Option: "Cars"}).Generate(ctx, "Summarize", "Hi", 100)
 	})
 	assert.Panics(t, func() {
 		services.NewMockModel(&services.MockModelResult{Option: "Cars"}).Translate(ctx, "eng", "fra", map[string][]string{"a": {"Hi"}})
@@ -136,6 +136,6 @@ func TestMockModel(t *testing.T) {
 		services.NewMockModel(&services.MockModelResult{Output: "Salut"}).Translate(ctx, "eng", "fra", map[string][]string{"a": {"Hi"}})
 	})
 	assert.Panics(t, func() {
-		services.NewMockModel(&services.MockModelResult{Items: map[string][]string{"a": {"Salut"}}}).Response(ctx, "Summarize", "Hi", 100)
+		services.NewMockModel(&services.MockModelResult{Items: map[string][]string{"a": {"Salut"}}}).Generate(ctx, "Summarize", "Hi", 100)
 	})
 }

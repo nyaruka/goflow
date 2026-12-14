@@ -1,9 +1,9 @@
 package webhooks_test
 
 import (
+	"errors"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +11,7 @@ import (
 	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/jsonx"
+	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/envs"
 	"github.com/nyaruka/goflow/excellent/types"
 	"github.com/nyaruka/goflow/flows"
@@ -231,8 +232,13 @@ func TestWebhookResponseWithEscapes(t *testing.T) {
 	assert.NotContains(t, string(jsonx.MustMarshal(session)), `\u0000`)
 }
 
-func TestIsBlocked(t *testing.T) {
-	svc := webhooks.NewService(http.DefaultClient, nil, []string{"graph.facebook.com", "360dialog.io"}, 1024)
+func TestBlockedDomains(t *testing.T) {
+	// a client which never reaches the network, so we can see which requests get as far as being made without making
+	// any
+	client := &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("not blocked")
+	})}
+	svc := webhooks.NewService(client, nil, []string{"graph.facebook.com", "360dialog.io"}, 1024)
 
 	tcs := []struct {
 		url       string
@@ -249,9 +255,27 @@ func TestIsBlocked(t *testing.T) {
 	}
 
 	for _, tc := range tcs {
-		u, err := url.Parse(tc.url)
+		req, err := http.NewRequest("GET", tc.url, nil)
 		require.NoError(t, err)
 
-		assert.Equal(t, tc.isBlocked, svc.IsBlocked(u), "IsBlocked mismatch for %s", tc.url)
+		trace, err := svc.Call(req)
+
+		if tc.isBlocked {
+			assert.Nil(t, trace, "expected no trace for %s", tc.url)
+
+			var serr *flows.ServiceError
+			if assert.ErrorAs(t, err, &serr, "expected service error for %s", tc.url) {
+				assert.Equal(t, events.ErrorCodeURLBlocked, serr.Code, "code mismatch for %s", tc.url)
+				assert.Equal(t, map[string]string{"hostname": req.URL.Hostname()}, serr.Extra, "extra mismatch for %s", tc.url)
+			}
+		} else {
+			// the request was made, and its connection error is recorded on the trace
+			assert.NotNil(t, trace, "expected trace for %s", tc.url)
+			assert.NoError(t, err, "unexpected error for %s", tc.url)
+		}
 	}
 }
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

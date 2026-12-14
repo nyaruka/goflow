@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/requests"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -103,28 +103,27 @@ func (a *CallWebhook) Validate() error {
 
 // Execute runs this action
 func (a *CallWebhook) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
+	return executeServiceCaller(ctx, a, run, step, log)
+}
+
+// PrepareRequest returns the request to call the webhook, or nil if it can't be made
+func (a *CallWebhook) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	// @webhook always reflects this action - cleared now so that if we never get as far as making a call, it isn't
 	// left holding the result of a previous call
 	run.SetWebhook(nil)
 
-	svc, err := run.Session().Engine().Services().Webhook(run.Session().Assets())
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil
-	}
+	evaluatedURL, _ := run.EvaluateTemplate(ctx, a.URL, log)
+	evaluatedURL = strings.TrimSpace(evaluatedURL)
 
-	url, _ := run.EvaluateTemplate(ctx, a.URL, log)
-	url = strings.TrimSpace(url)
-
-	if url == "" {
+	if evaluatedURL == "" {
 		log(events.NewError("Webhook URL evaluated to empty string", ""))
-		return nil
+		return nil, nil
 	}
 
-	if !isValidURL(url) {
-		truncated := stringsx.TruncateEllipsis(url, 255)
+	if !isValidURL(evaluatedURL) {
+		truncated := stringsx.TruncateEllipsis(evaluatedURL, 255)
 		log(events.NewError(fmt.Sprintf("Webhook URL evaluated to an invalid URL: '%s'", truncated), events.ErrorCodeURLInvalid, "url", truncated))
-		return nil
+		return nil, nil
 	}
 
 	method := strings.ToUpper(a.Method)
@@ -146,41 +145,29 @@ func (a *CallWebhook) Execute(ctx context.Context, run flows.Run, step flows.Ste
 	// has to be an absolute cap on what we're prepared to send - e.g. a body template that embeds @webhook
 	// multiple times could otherwise evaluate to something enormous - so we limit the overall request size
 	maxRequestBytes := run.Session().Engine().Options().MaxRequestBytes
-	if size := requestSize(method, url, headers, body); maxRequestBytes > 0 && size > maxRequestBytes {
+	if size := requestSize(method, evaluatedURL, headers, body); maxRequestBytes > 0 && size > maxRequestBytes {
 		log(events.NewError(fmt.Sprintf("Webhook request evaluated to %d bytes, exceeding the limit of %d", size, maxRequestBytes), events.ErrorCodeWebhookRequestSize, "size", strconv.Itoa(size), "limit", strconv.Itoa(maxRequestBytes)))
-		return nil
+		return nil, nil
 	}
 
-	call := a.call(ctx, run, step, svc, url, method, headers, body, log)
-	run.SetWebhook(call)
-
-	return nil
+	return requests.NewWebhookCall(method, evaluatedURL, headers, body), nil
 }
 
-// Execute runs this action
-func (a *CallWebhook) call(ctx context.Context, run flows.Run, step flows.Step, svc flows.WebhookService, url, method string, headers map[string]string, body string, log events.EventLogger) *flows.WebhookCall {
-	// build our request
-	req, err := httpx.NewRequest(ctx, method, url, strings.NewReader(body), headers)
-	if err != nil {
-		// in theory this can't happen because we're already validating the method and the URL.. but just in case
-		log(events.NewRawError(err))
+// CompleteRequest logs the call and sets @webhook from its result
+func (a *CallWebhook) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != nil {
+		log(serviceErrorEvent(response.Error))
 		return nil
 	}
 
-	// the service decides which domains are blocked for this session's workspace
-	if svc.IsBlocked(req.URL) {
-		log(events.NewError(fmt.Sprintf("Webhook calls to %s are not allowed", req.URL.Hostname()), events.ErrorCodeURLBlocked, "hostname", req.URL.Hostname()))
-		return nil
-	}
+	result := response.Result.(*requests.WebhookCallResult)
 
-	trace, err := svc.Call(req)
-	if err != nil {
-		logCallError(err, run, log)
-	}
+	logCallError(result, log)
 
-	if trace != nil {
+	if result.Trace != nil {
+		trace := result.Trace.HTTP()
 		call := flows.NewWebhookCall(trace)
-		status := callStatus(trace, err, false)
+		status := callStatus(trace, result.Failed(), false)
 
 		log(events.NewWebhookCalled(trace, status, ""))
 
@@ -188,7 +175,7 @@ func (a *CallWebhook) call(ctx context.Context, run flows.Run, step flows.Step, 
 			a.saveLegacyWebhookResult(run, step, a.ResultName, call, status, log)
 		}
 
-		return call
+		run.SetWebhook(call)
 	}
 
 	return nil
@@ -200,20 +187,20 @@ func (a *CallWebhook) Inspect(dependency func(assets.Reference), local func(stri
 	}
 }
 
-// logs an error from the webhook service - a response exceeding the size limit is only a warning because the call
-// is still recorded (as a connection error) and the flow routes on that as usual
-func logCallError(err error, run flows.Run, log events.EventLogger) {
-	if errors.Is(err, httpx.ErrResponseSize) {
-		maxResponseBytes := run.Session().Engine().Options().MaxResponseBytes
-		log(events.NewWarning(fmt.Sprintf("Webhook response exceeded the limit of %d bytes", maxResponseBytes), events.WarningCodeWebhookResponseSize, "limit", strconv.Itoa(maxResponseBytes)))
-	} else {
-		log(events.NewRawError(err))
+// logs the error, if any, of a call made by the webhook service - a response exceeding the size limit is only a
+// warning because the call is still recorded (as a connection error) and the flow routes on that as usual
+func logCallError(result *requests.WebhookCallResult, log events.EventLogger) {
+	if result.ResponseLimit > 0 {
+		log(events.NewWarning(fmt.Sprintf("Webhook response exceeded the limit of %d bytes", result.ResponseLimit), events.WarningCodeWebhookResponseSize, "limit", strconv.Itoa(result.ResponseLimit)))
+	}
+	if result.Error != nil {
+		log(serviceErrorEvent(result.Error))
 	}
 }
 
 // determines the webhook status from the HTTP status code
-func callStatus(t *httpx.Trace, err error, isResthook bool) core.CallStatus {
-	if t.Response == nil || err != nil {
+func callStatus(t *httpx.Trace, failed bool, isResthook bool) core.CallStatus {
+	if t.Response == nil || failed {
 		return core.CallStatusConnectionError
 	}
 	if isResthook && t.Response.StatusCode == http.StatusGone {

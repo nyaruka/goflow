@@ -9,6 +9,7 @@ import (
 	"github.com/nyaruka/gocommon/uuids"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 func init() {
@@ -53,13 +54,11 @@ func NewSendEmail(uuid flows.ActionUUID, addresses []string, subject string, bod
 
 // Execute creates the email events
 func (a *SendEmail) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	// without a service nothing can be sent, so the only error worth reporting is that
-	svc, err := run.Session().Engine().Services().Email(run.Session().Assets())
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil
-	}
+	return executeServiceCaller(ctx, a, run, step, log)
+}
 
+// PrepareRequest returns the request to send the email, or nil if there's nothing to send
+func (a *SendEmail) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	localizedSubject, _ := run.GetText(uuids.UUID(a.UUID()), "subject", a.Subject)
 	evaluatedSubject, _ := run.EvaluateTemplate(ctx, localizedSubject, log)
 
@@ -69,14 +68,14 @@ func (a *SendEmail) Execute(ctx context.Context, run flows.Run, step flows.Step,
 
 	if evaluatedSubject == "" {
 		log(events.NewError("Email subject evaluated to empty string, skipping", ""))
-		return nil
+		return nil, nil
 	}
 
 	localizedBody, _ := run.GetText(uuids.UUID(a.UUID()), "body", a.Body)
 	evaluatedBody, _ := run.EvaluateTemplate(ctx, localizedBody, log)
 	if evaluatedBody == "" {
 		log(events.NewError("Email body evaluated to empty string, skipping", ""))
-		return nil
+		return nil, nil
 	}
 
 	evaluatedAddresses := make([]string, 0)
@@ -96,15 +95,23 @@ func (a *SendEmail) Execute(ctx context.Context, run flows.Run, step flows.Step,
 
 	// nothing to do if there are no addresses
 	if len(evaluatedAddresses) == 0 {
+		return nil, nil
+	}
+
+	return requests.NewEmailSend(evaluatedAddresses, evaluatedSubject, evaluatedBody), nil
+}
+
+// CompleteRequest logs whether the email was sent
+func (a *SendEmail) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != nil {
+		evt := serviceErrorEvent(response.Error)
+		evt.Text = fmt.Sprintf("Unable to send email: %s", evt.Text)
+		log(evt)
 		return nil
 	}
 
-	err = svc.Send(ctx, evaluatedAddresses, evaluatedSubject, evaluatedBody)
-	if err != nil {
-		log(events.NewError(fmt.Sprintf("Unable to send email: %s", err.Error()), ""))
-	} else {
-		log(events.NewEmailSent(evaluatedAddresses, evaluatedSubject, evaluatedBody))
-	}
+	req := request.(*requests.EmailSend)
 
+	log(events.NewEmailSent(req.Addresses, req.Subject, req.Body))
 	return nil
 }

@@ -56,7 +56,7 @@ func translate(s string) (string, error) {
 	return b.String(), nil
 }
 
-func (s *ModelService) Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
+func (s *ModelService) Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
 	var output string
 	if strings.HasPrefix(instructions, "Categorize") { // instructions like "Categorize... Category2, Category3]" will return "Category3"
 		words := strings.Fields(instructions)
@@ -144,7 +144,7 @@ func NewMockModel(results ...*MockModelResult) *MockModel {
 	return &MockModel{results: slices.Clone(results)}
 }
 
-func (m *MockModel) Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
+func (m *MockModel) Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error) {
 	r := m.next(&ModelCall{Instructions: instructions, Input: input, MaxTokens: maxTokens})
 	if r.Error != "" {
 		return nil, errors.New(r.Error)

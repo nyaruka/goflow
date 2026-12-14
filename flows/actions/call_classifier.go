@@ -3,12 +3,13 @@ package actions
 import (
 	"context"
 	"fmt"
+	"time"
 
-	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 func init() {
@@ -83,49 +84,47 @@ func (a *CallClassifier) Validate() error {
 
 // Execute runs this action
 func (a *CallClassifier) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	cls := a.call(ctx, run, log)
-	if cls == nil {
-		run.Locals().Set(a.OutputLocal, ModelErrorOutput)
-	} else if !cls.Confidence.Meets(a.RequiredConfidence) {
-		run.Locals().Set(a.OutputLocal, ClassifierNoneOutput)
-	} else {
-		run.Locals().Set(a.OutputLocal, cls.Option)
-	}
-
-	return nil
+	return executeServiceCaller(ctx, a, run, step, log)
 }
 
-func (a *CallClassifier) call(ctx context.Context, run flows.Run, log events.EventLogger) *core.Classification {
-	models := run.Session().Assets().Models()
-	model := models.Get(a.Model.UUID)
+// PrepareRequest returns the request to the model, or nil if it can't be made
+func (a *CallClassifier) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
+	model := run.Session().Assets().Models().Get(a.Model.UUID)
 	if model == nil {
-		log(events.NewDependencyError(a.Model))
-		return nil
+		return nil, a.fail(run, log, events.NewDependencyError(a.Model))
 	}
 	if !model.HasRole(assets.ModelRoleClassify) {
-		log(events.NewError(fmt.Sprintf("model %s does not have the classify role", a.Model.UUID), ""))
-		return nil
-	}
-
-	svc, err := run.Session().Engine().Services().Model(model)
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil
+		return nil, a.fail(run, log, events.NewError(fmt.Sprintf("model %s does not have the classify role", a.Model.UUID), ""))
 	}
 
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	start := dates.Now()
+	return requests.NewModelClassify(model.Reference(), input, a.Options), nil
+}
 
-	cls, err := svc.Classify(ctx, input, a.Options)
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil
+// CompleteRequest sets the output local from the response of the model
+func (a *CallClassifier) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != nil {
+		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
 
-	log(events.NewClassifierCalled(model.Reference(), input, a.Options, cls, dates.Since(start)))
+	req, cls := request.(*requests.ModelClassify), response.Result.(*core.Classification)
 
-	return cls
+	log(events.NewClassifierCalled(req.Model, req.Input, req.Options, cls, time.Duration(response.ElapsedMS)*time.Millisecond))
+
+	if !cls.Confidence.Meets(a.RequiredConfidence) {
+		run.Locals().Set(a.OutputLocal, ClassifierNoneOutput)
+	} else {
+		run.Locals().Set(a.OutputLocal, cls.Option)
+	}
+	return nil
+}
+
+// logs the given error event and sets the output local to an error
+func (a *CallClassifier) fail(run flows.Run, log events.EventLogger, e events.Event) error {
+	log(e)
+	run.Locals().Set(a.OutputLocal, ModelErrorOutput)
+	return nil
 }
 
 func (a *CallClassifier) Inspect(dependency func(assets.Reference), local func(string), result func(*flows.ResultInfo)) {

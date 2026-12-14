@@ -7,9 +7,9 @@ import (
 
 // AirtimeTransfer is the result of an attempted airtime transfer
 type AirtimeTransfer struct {
-	ExternalID string // provider transaction id, when known after initiation
-	Sender     urns.URN
-	Recipient  urns.URN
-	Currency   string
-	Amount     decimal.Decimal
+	ExternalID string          `json:"external_id,omitempty"` // provider transaction id, when known after initiation
+	Sender     urns.URN        `json:"sender,omitempty"`
+	Recipient  urns.URN        `json:"recipient"`
+	Currency   string          `json:"currency"`
+	Amount     decimal.Decimal `json:"amount"`
 }

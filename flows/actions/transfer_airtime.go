@@ -2,15 +2,14 @@ package actions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/nyaruka/gocommon/urns"
 	"github.com/nyaruka/goflow/assets"
-	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/excellent/types"
 	"github.com/nyaruka/goflow/flows"
+	"github.com/nyaruka/goflow/flows/requests"
 	"github.com/shopspring/decimal"
 )
 
@@ -75,59 +74,54 @@ func NewTransferAirtime(uuid flows.ActionUUID, amounts map[string]decimal.Decima
 }
 
 // Execute executes the transfer action
+// Execute runs this action
 func (a *TransferAirtime) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	airtime, err := a.transfer(ctx, run, log)
-	if err != nil {
-		log(events.NewRawError(err))
-	}
-
-	if airtime != nil {
-		run.Locals().Set(TransferAirtimeOutputLocal, string(airtime.UUID()))
-	} else {
-		run.Locals().Set(TransferAirtimeOutputLocal, "")
-	}
-
-	return nil
+	return executeServiceCaller(ctx, a, run, step, log)
 }
 
-func (a *TransferAirtime) transfer(ctx context.Context, run flows.Run, log events.EventLogger) (*events.AirtimeCreated, error) {
-	// fail if we don't have a contact
-	contact := run.Contact()
-
+// PrepareRequest returns the request to create the transfer, or nil if it can't be made
+func (a *TransferAirtime) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	// fail if the contact doesn't have a phone URN we can send airtime to
-	telURNs := contact.URNs().WithScheme(urns.Phone.Prefix)
+	telURNs := run.Contact().URNs().WithScheme(urns.Phone.Prefix)
 	if len(telURNs) == 0 {
-		return nil, errors.New("can't transfer airtime to contact without a phone number")
+		return nil, a.fail(run, log, events.NewError("can't transfer airtime to contact without a phone number", ""))
 	}
 
 	recipient := telURNs[0]
 
 	// if contact's preferred channel is a phone number, use that as the sender
 	var sender urns.URN
-	channel := contact.PreferredChannel()
+	channel := run.Contact().PreferredChannel()
 	if channel != nil && channel.SupportsScheme(recipient.Scheme) {
 		sender, _ = urns.Parse(recipient.Scheme + ":" + channel.Address())
 	}
 
-	svc, err := run.Session().Engine().Services().Airtime(run.Session().Assets())
-	if err != nil {
-		return nil, err
-	}
-
-	httpLogger := &core.HTTPLogger{}
-
 	// pre-allocate the event UUID so the service can pass it through to the provider as a stable reference
 	transferUUID := events.NewEventUUID()
 
-	transfer, err := svc.Create(ctx, transferUUID, sender, recipient.Identity(), a.Amounts, httpLogger.Log)
-	if err != nil {
-		return nil, err
+	return requests.NewAirtimeCreate(transferUUID, sender, recipient.Identity(), a.Amounts), nil
+}
+
+// CompleteRequest logs the created transfer and sets the output local to its UUID
+func (a *TransferAirtime) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+	if response.Error != nil {
+		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
 
-	evt := events.NewAirtimeCreated(transferUUID, transfer, httpLogger.Logs)
+	req, result := request.(*requests.AirtimeCreate), response.Result.(*requests.AirtimeCreateResult)
+
+	evt := events.NewAirtimeCreated(req.TransferUUID, result.Transfer, result.HTTPLogs)
 	log(evt)
 
-	return evt, nil
+	run.Locals().Set(TransferAirtimeOutputLocal, string(evt.UUID()))
+	return nil
+}
+
+// logs the given error event and clears the output local
+func (a *TransferAirtime) fail(run flows.Run, log events.EventLogger, e events.Event) error {
+	log(e)
+	run.Locals().Set(TransferAirtimeOutputLocal, "")
+	return nil
 }
 
 func (a *TransferAirtime) Inspect(dependency func(assets.Reference), local func(string), result func(*flows.ResultInfo)) {

@@ -2,14 +2,17 @@ package flows
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
-	"net/url"
 
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/i18n"
 	"github.com/nyaruka/gocommon/urns"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
+	"github.com/nyaruka/goflow/utils"
 
 	"github.com/shopspring/decimal"
 )
@@ -20,6 +23,58 @@ type Services interface {
 	Webhook(SessionAssets) (WebhookService, error)
 	Model(*core.Model) (ModelService, error)
 	Airtime(SessionAssets) (AirtimeService, error)
+
+	// Do does the given request with the service it's for, and returns its response
+	Do(context.Context, SessionAssets, ServiceRequest) *ServiceResponse
+}
+
+// ServiceRequest is a request to a service, which can be stored and done later, somewhere else
+type ServiceRequest interface {
+	utils.Typed
+
+	// Do does this request with the given services, returning its result
+	Do(context.Context, Services, SessionAssets) (any, error)
+
+	// ReadResult reads a result of this request from JSON
+	ReadResult(json.RawMessage) (any, error)
+}
+
+// ServiceResponse is the response to a service request, with either its result or an error
+type ServiceResponse struct {
+	Result    any           `json:"result,omitempty"`
+	Error     *ServiceError `json:"error,omitempty"`
+	ElapsedMS int64         `json:"elapsed_ms,omitempty"`
+}
+
+// ServiceError is an error from a service, in the form of the error event it becomes in the flow. Services return one
+// to give an error a code which flows and editors can recognize.
+type ServiceError struct {
+	Text  string            `json:"text"`
+	Code  string            `json:"code,omitempty"`
+	Extra map[string]string `json:"extra,omitempty"`
+}
+
+// NewServiceError creates a new service error, with extra values given as key/value pairs
+func NewServiceError(text, code string, extra ...string) *ServiceError {
+	var m map[string]string
+	if len(extra) > 0 {
+		m = make(map[string]string, len(extra)/2)
+		for i := 0; i+1 < len(extra); i += 2 {
+			m[extra[i]] = extra[i+1]
+		}
+	}
+	return &ServiceError{Text: text, Code: code, Extra: m}
+}
+
+func (e *ServiceError) Error() string { return e.Text }
+
+// AsServiceError returns the given error as a service error, keeping the code and extra of one a service returned
+func AsServiceError(err error) *ServiceError {
+	var se *ServiceError
+	if errors.As(err, &se) {
+		return se
+	}
+	return &ServiceError{Text: err.Error()}
 }
 
 // EmailService provides email functionality to the engine
@@ -29,16 +84,26 @@ type EmailService interface {
 
 // WebhookService provides webhook functionality to the engine
 type WebhookService interface {
-	// Call makes the given HTTP request and returns the trace
+	// Call makes the given HTTP request and returns the trace. It can refuse a request, e.g. to a blocked domain, by
+	// returning a ServiceError with a code and no trace. A response which exceeds the service's size limit is
+	// returned with its body discarded and a WebhookResponseSizeError.
 	Call(request *http.Request) (*httpx.Trace, error)
-
-	// IsBlocked returns whether the given URL is in a blocked domain and shouldn't be called from flows
-	IsBlocked(u *url.URL) bool
 }
+
+// WebhookResponseSizeError is the error from a webhook service when a response exceeds its size limit
+type WebhookResponseSizeError struct {
+	Limit int
+}
+
+func (e *WebhookResponseSizeError) Error() string {
+	return fmt.Sprintf("response body exceeds size limit of %d bytes", e.Limit)
+}
+
+func (e *WebhookResponseSizeError) Unwrap() error { return httpx.ErrResponseSize }
 
 // ModelService provides model functionality to the engine
 type ModelService interface {
-	Response(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
+	Generate(ctx context.Context, instructions, input string, maxTokens int) (*core.ModelResponse, error)
 
 	// Classify picks which of the given options best fits the input, with a confidence that flows compare against a
 	// minimum. It always picks one of the options, so input that fits none of them should get a low confidence rather
