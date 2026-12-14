@@ -83,6 +83,17 @@ func TestServiceRequestor(t *testing.T) {
 	assert.Nil(t, response.Error)
 	assert.Equal(t, &core.ModelResponse{Output: "H3110", Tokens: core.ModelTokens{Input: 45, Output: 78}}, response.Result)
 	assert.Equal(t, []flows.ServiceRequest{request}, done)
+
+	// and an error from making a request is part of its response, keeping the code of a service error
+	eng = engine.NewBuilder().
+		WithServiceRequestor(func(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, r flows.ServiceRequest) (any, error) {
+			return nil, fmt.Errorf("queueing: %w", flows.NewServiceError("queue is full", "queue:full"))
+		}).
+		Build()
+
+	response = eng.Services().Do(ctx, sa, request)
+	assert.Equal(t, flows.NewServiceError("queue is full", "queue:full"), response.Error)
+	assert.Nil(t, response.Result)
 }
 
 func TestServiceErrors(t *testing.T) {
