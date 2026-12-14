@@ -1,3 +1,6 @@
+## v0.306.1 (2026-12-14)
+ * Make service calls through requests the engine can store
+
 ## v0.306.0 (2026-12-10)
  * Marshal locals and path segments without HTML escaping
  * Record counts of each action, router and wait type in flow inspection
