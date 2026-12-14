@@ -102,8 +102,8 @@ func (a *CallClassifier) PrepareRequest(ctx context.Context, run flows.Run, step
 	return requests.NewModelClassify(model.Reference(), input, a.Options), nil
 }
 
-// HandleResponse sets the output local from the response of the model
-func (a *CallClassifier) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// CompleteRequest sets the output local from the response of the model
+func (a *CallClassifier) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}

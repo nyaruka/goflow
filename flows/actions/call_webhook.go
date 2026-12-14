@@ -153,8 +153,8 @@ func (a *CallWebhook) PrepareRequest(ctx context.Context, run flows.Run, step fl
 	return requests.NewWebhookCall(method, evaluatedURL, headers, body), nil
 }
 
-// HandleResponse logs the call and sets @webhook from its result
-func (a *CallWebhook) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// CompleteRequest logs the call and sets @webhook from its result
+func (a *CallWebhook) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		log(serviceErrorEvent(response.Error))
 		return nil

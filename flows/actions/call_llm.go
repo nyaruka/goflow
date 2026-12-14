@@ -84,8 +84,8 @@ func (a *CallLLM) PrepareRequest(ctx context.Context, run flows.Run, step flows.
 	return requests.NewModelGenerate(model.Reference(), instructions, input, 2500), nil
 }
 
-// HandleResponse sets the output local from the response of the LLM
-func (a *CallLLM) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// CompleteRequest sets the output local from the response of the LLM
+func (a *CallLLM) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}

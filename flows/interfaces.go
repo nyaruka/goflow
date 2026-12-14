@@ -129,8 +129,8 @@ type ServiceCaller interface {
 	// PrepareRequest returns the request the action needs doing, or nil if it has none to make
 	PrepareRequest(context.Context, Run, Step, events.EventLogger) (ServiceRequest, error)
 
-	// HandleResponse gives the action the response to its request
-	HandleResponse(context.Context, Run, Step, ServiceRequest, *ServiceResponse, events.EventLogger) error
+	// CompleteRequest gives the action the response to its request
+	CompleteRequest(context.Context, Run, Step, ServiceRequest, *ServiceResponse, events.EventLogger) error
 }
 
 // Category is how routers map results to exits

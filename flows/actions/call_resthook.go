@@ -122,8 +122,8 @@ func (a *CallResthook) PrepareRequest(ctx context.Context, run flows.Run, step f
 	return requests.NewResthookCall(resthook.Subscribers(), payload), nil
 }
 
-// HandleResponse logs each subscriber call and sets @webhook from the one picked as the result
-func (a *CallResthook) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// CompleteRequest logs each subscriber call and sets @webhook from the one picked as the result
+func (a *CallResthook) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		log(serviceErrorEvent(response.Error))
 		return nil

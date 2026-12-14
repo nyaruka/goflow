@@ -91,7 +91,7 @@ func executeServiceCaller(ctx context.Context, a flows.ServiceCaller, run flows.
 	}
 
 	response := run.Session().Engine().Services().Do(ctx, run.Session().Assets(), request)
-	return a.HandleResponse(ctx, run, step, request, response, log)
+	return a.CompleteRequest(ctx, run, step, request, response, log)
 }
 
 // LocalizationUUID gets the UUID which identifies this object for localization

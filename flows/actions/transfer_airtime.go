@@ -102,8 +102,8 @@ func (a *TransferAirtime) PrepareRequest(ctx context.Context, run flows.Run, ste
 	return requests.NewAirtimeCreate(transferUUID, sender, recipient.Identity(), a.Amounts), nil
 }
 
-// HandleResponse logs the created transfer and sets the output local to its UUID
-func (a *TransferAirtime) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// CompleteRequest logs the created transfer and sets the output local to its UUID
+func (a *TransferAirtime) CompleteRequest(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
