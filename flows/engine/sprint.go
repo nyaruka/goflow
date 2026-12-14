@@ -60,8 +60,13 @@ type sprint struct {
 
 // creates a new empty sprint
 func newEmptySprint(isInitial bool) *sprint {
+	return continueSprint(flows.SprintUUID(uuids.NewV4()), isInitial)
+}
+
+// creates a new empty part of the sprint with the given UUID, which continues after a session was suspended
+func continueSprint(uuid flows.SprintUUID, isInitial bool) *sprint {
 	return &sprint{
-		uuid:      flows.SprintUUID(uuids.NewV4()),
+		uuid:      uuid,
 		isInitial: isInitial,
 		events:    make([]events.Event, 0, 10),
 		segments:  make([]flows.Segment, 0, 10),

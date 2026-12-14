@@ -46,6 +46,13 @@ type ServiceResponse struct {
 	ElapsedMS int64         `json:"elapsed_ms,omitempty"`
 }
 
+// PendingRequest is a service request at which a session is suspended. The caller makes it and continues the session
+// with its response.
+type PendingRequest struct {
+	UUID    ServiceRequestUUID
+	Request ServiceRequest
+}
+
 // ServiceError is an error from a service, in the form of the error event it becomes in the flow. Services return one
 // to give an error a code which flows and editors can recognize.
 type ServiceError struct {

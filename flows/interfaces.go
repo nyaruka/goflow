@@ -45,6 +45,9 @@ type CaseUUID uuids.UUID
 // ActionUUID is the UUID of an action
 type ActionUUID uuids.UUID
 
+// ServiceRequestUUID is the UUID of a service request at which a session is suspended
+type ServiceRequestUUID uuids.UUID
+
 // ExitUUID is the UUID of a node exit
 type ExitUUID uuids.UUID
 
@@ -255,6 +258,10 @@ type CheckSendableCallback func(context.Context, SessionAssets, *core.Contact, *
 
 type ClaimURNCallback func(context.Context, SessionAssets, *core.Contact, urns.URN) (bool, error)
 
+// SuspendRequestCallback decides whether the engine suspends a session at the given service request, leaving the
+// request for the caller to make, rather than making it itself before the sprint continues
+type SuspendRequestCallback func(Run, ServiceRequest) bool
+
 type EngineOptions struct {
 	MaxStepsPerSprint    int
 	MaxSprintsPerSession int
@@ -268,6 +275,7 @@ type EngineOptions struct {
 	LLMPrompts           map[string]*template.Template
 	CheckSendable        CheckSendableCallback
 	ClaimURN             ClaimURNCallback
+	SuspendRequest       SuspendRequestCallback
 }
 
 // Engine provides callers with session starting and resuming
