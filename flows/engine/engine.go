@@ -149,6 +149,12 @@ func (b *Builder) WithAirtimeServiceFactory(f AirtimeServiceFactory) *Builder {
 	return b
 }
 
+// WithServiceRequestDoer sets what does service requests, in place of doing them with the engine's own services
+func (b *Builder) WithServiceRequestDoer(d ServiceRequestDoer) *Builder {
+	b.eng.services.doer = d
+	return b
+}
+
 // WithMaxStepsPerSprint sets the maximum number of steps allowed in a single sprint
 func (b *Builder) WithMaxStepsPerSprint(max int) *Builder {
 	b.eng.options.MaxStepsPerSprint = max
