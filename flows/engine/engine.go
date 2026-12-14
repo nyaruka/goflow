@@ -149,9 +149,9 @@ func (b *Builder) WithAirtimeServiceFactory(f AirtimeServiceFactory) *Builder {
 	return b
 }
 
-// WithServiceRequestDoer sets what does service requests, in place of doing them with the engine's own services
-func (b *Builder) WithServiceRequestDoer(d ServiceRequestDoer) *Builder {
-	b.eng.services.doer = d
+// WithServiceRequestor sets what makes service requests, in place of the engine making them with its own services
+func (b *Builder) WithServiceRequestor(r ServiceRequestor) *Builder {
+	b.eng.services.requestor = r
 	return b
 }
 

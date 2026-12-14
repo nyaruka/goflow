@@ -21,21 +21,21 @@ type ModelServiceFactory func(*core.Model) (flows.ModelService, error)
 // AirtimeServiceFactory resolves a session to an airtime service
 type AirtimeServiceFactory func(flows.SessionAssets) (flows.AirtimeService, error)
 
-// ServiceRequestDoer does a service request and returns its result. Hosts can provide one to do requests the way they
-// would if they were done somewhere other than the sprint.
-type ServiceRequestDoer func(context.Context, flows.Services, flows.SessionAssets, flows.ServiceRequest) (any, error)
+// ServiceRequestor makes the requests the engine prepares to the services they're for, and returns their results.
+// Hosts can provide one to make requests the way they would if they were made somewhere other than the sprint.
+type ServiceRequestor func(context.Context, flows.Services, flows.SessionAssets, flows.ServiceRequest) (any, error)
 
-func doServiceRequest(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, request flows.ServiceRequest) (any, error) {
+func makeServiceRequest(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, request flows.ServiceRequest) (any, error) {
 	return request.Do(ctx, svcs, sa)
 }
 
 type services struct {
-	engine  flows.Engine
-	email   EmailServiceFactory
-	webhook WebhookServiceFactory
-	model   ModelServiceFactory
-	airtime AirtimeServiceFactory
-	doer    ServiceRequestDoer
+	engine    flows.Engine
+	email     EmailServiceFactory
+	webhook   WebhookServiceFactory
+	model     ModelServiceFactory
+	airtime   AirtimeServiceFactory
+	requestor ServiceRequestor
 }
 
 func newEmptyServices() *services {
@@ -52,7 +52,7 @@ func newEmptyServices() *services {
 		airtime: func(flows.SessionAssets) (flows.AirtimeService, error) {
 			return nil, errors.New("no airtime service factory configured")
 		},
-		doer: doServiceRequest,
+		requestor: makeServiceRequest,
 	}
 }
 
@@ -75,7 +75,7 @@ func (s *services) Airtime(sa flows.SessionAssets) (flows.AirtimeService, error)
 func (s *services) Do(ctx context.Context, sa flows.SessionAssets, request flows.ServiceRequest) *flows.ServiceResponse {
 	start := dates.Now()
 
-	result, err := s.doer(ctx, s, sa, request)
+	result, err := s.requestor(ctx, s, sa, request)
 	if err != nil {
 		return &flows.ServiceResponse{Error: flows.AsServiceError(err), ElapsedMS: dates.Since(start).Milliseconds()}
 	}

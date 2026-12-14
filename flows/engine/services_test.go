@@ -61,16 +61,16 @@ func TestServiceRequests(t *testing.T) {
 	assert.NotNil(t, response.Error)
 }
 
-func TestServiceRequestDoer(t *testing.T) {
+func TestServiceRequestor(t *testing.T) {
 	ctx := t.Context()
 	sa, _, _ := test.NewSessionBuilder().MustBuild()
 
 	var done []flows.ServiceRequest
 
-	// a host can do requests itself, here by recording them and then doing them as the engine would
+	// a host can make requests itself, here by recording them and then doing them as the engine would
 	eng := engine.NewBuilder().
 		WithModelServiceFactory(func(m *core.Model) (flows.ModelService, error) { return services.NewModel(), nil }).
-		WithServiceRequestDoer(func(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, r flows.ServiceRequest) (any, error) {
+		WithServiceRequestor(func(ctx context.Context, svcs flows.Services, sa flows.SessionAssets, r flows.ServiceRequest) (any, error) {
 			done = append(done, r)
 			return r.Do(ctx, svcs, sa)
 		}).
