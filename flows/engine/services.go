@@ -1,9 +1,12 @@
 package engine
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
+	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
@@ -63,7 +66,18 @@ func (s *engineServices) Airtime(sa flows.SessionAssets) (flows.AirtimeService, 
 	return s.airtime(sa)
 }
 
-func (s *engineServices) Client(sa flows.SessionAssets, request *flows.ServiceRequest) (flows.ServiceClient, error) {
+func (s *engineServices) Do(ctx context.Context, sa flows.SessionAssets, request *flows.ServiceRequest) *flows.ServiceResponse {
+	start := dates.Now()
+
+	result, err := s.do(ctx, sa, request)
+	if err != nil {
+		return &flows.ServiceResponse{Error: flows.AsServiceError(err), ElapsedMS: dates.Since(start).Milliseconds()}
+	}
+
+	return &flows.ServiceResponse{Result: result, ElapsedMS: dates.Since(start).Milliseconds()}
+}
+
+func (s *engineServices) do(ctx context.Context, sa flows.SessionAssets, request *flows.ServiceRequest) (json.RawMessage, error) {
 	switch request.Service {
 	case services.LLM:
 		model := sa.Models().Get(assets.ModelUUID(request.Ref))
@@ -74,25 +88,25 @@ func (s *engineServices) Client(sa flows.SessionAssets, request *flows.ServiceRe
 		if err != nil {
 			return nil, err
 		}
-		return services.NewLLMClient(svc), nil
+		return services.DoLLM(ctx, svc, request.Function, request.Params)
 	case services.Webhook:
 		svc, err := s.Webhook(sa)
 		if err != nil {
 			return nil, err
 		}
-		return services.NewWebhookClient(svc), nil
+		return services.DoWebhook(ctx, svc, request.Function, request.Params)
 	case services.Email:
 		svc, err := s.Email(sa)
 		if err != nil {
 			return nil, err
 		}
-		return services.NewEmailClient(svc), nil
+		return services.DoEmail(ctx, svc, request.Function, request.Params)
 	case services.Airtime:
 		svc, err := s.Airtime(sa)
 		if err != nil {
 			return nil, err
 		}
-		return services.NewAirtimeClient(svc), nil
+		return services.DoAirtime(ctx, svc, request.Function, request.Params)
 	}
 	return nil, fmt.Errorf("no such service %s", request.Service)
 }

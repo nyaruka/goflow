@@ -140,16 +140,8 @@ func ReadWebhookResthook(response *flows.ServiceResponse) (*WebhookResthookResul
 	return readResult(response, &WebhookResthookResult{})
 }
 
-// NewWebhookClient returns a client which does webhook requests with the given webhook service
-func NewWebhookClient(svc flows.WebhookService) flows.ServiceClient {
-	return &webhookClient{svc: svc}
-}
-
-type webhookClient struct {
-	svc flows.WebhookService
-}
-
-func (c *webhookClient) Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
+// DoWebhook does a webhook request with the given webhook service, by calling the method its function names
+func DoWebhook(ctx context.Context, svc flows.WebhookService, function string, params json.RawMessage) (json.RawMessage, error) {
 	switch function {
 	case FunctionWebhookCall:
 		p, err := readParams(params, &WebhookCallParams{})
@@ -162,7 +154,7 @@ func (c *webhookClient) Do(ctx context.Context, function string, params json.Raw
 			return nil, err
 		}
 
-		return jsonx.Marshal(c.call(req))
+		return jsonx.Marshal(callWebhook(svc, req))
 
 	case FunctionWebhookResthook:
 		p, err := readParams(params, &WebhookResthookParams{})
@@ -181,7 +173,7 @@ func (c *webhookClient) Do(ctx context.Context, function string, params json.Raw
 
 			req.Header.Add("Content-Type", "application/json")
 
-			result.Calls = append(result.Calls, c.call(req))
+			result.Calls = append(result.Calls, callWebhook(svc, req))
 		}
 
 		return jsonx.Marshal(result)
@@ -190,10 +182,11 @@ func (c *webhookClient) Do(ctx context.Context, function string, params json.Raw
 	return nil, fmt.Errorf("no such function %s", function)
 }
 
-func (c *webhookClient) call(req *http.Request) *WebhookResult {
+// calls the given HTTP request with the given webhook service
+func callWebhook(svc flows.WebhookService, req *http.Request) *WebhookResult {
 	result := &WebhookResult{}
 
-	trace, err := c.svc.Call(req)
+	trace, err := svc.Call(req)
 	if trace != nil {
 		result.Trace = NewTrace(trace)
 	}

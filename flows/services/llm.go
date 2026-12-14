@@ -89,16 +89,8 @@ func ReadLLMClassify(request *flows.ServiceRequest, response *flows.ServiceRespo
 	return p, &core.Classification{Option: r.Option, Confidence: r.Confidence, Probabilities: r.Probabilities, Tokens: r.Tokens}, nil
 }
 
-// NewLLMClient returns a client which does llm requests with the given model service
-func NewLLMClient(svc flows.ModelService) flows.ServiceClient {
-	return &llmClient{svc: svc}
-}
-
-type llmClient struct {
-	svc flows.ModelService
-}
-
-func (c *llmClient) Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
+// DoLLM does an llm request with the given model service, by calling the method its function names
+func DoLLM(ctx context.Context, svc flows.ModelService, function string, params json.RawMessage) (json.RawMessage, error) {
 	switch function {
 	case FunctionLLMGenerate:
 		p, err := readParams(params, &LLMGenerateParams{})
@@ -106,7 +98,7 @@ func (c *llmClient) Do(ctx context.Context, function string, params json.RawMess
 			return nil, err
 		}
 
-		resp, err := c.svc.Generate(ctx, p.Instructions, p.Input, p.MaxTokens)
+		resp, err := svc.Generate(ctx, p.Instructions, p.Input, p.MaxTokens)
 		if err != nil {
 			return nil, err
 		}
@@ -119,7 +111,7 @@ func (c *llmClient) Do(ctx context.Context, function string, params json.RawMess
 			return nil, err
 		}
 
-		cls, err := c.svc.Classify(ctx, p.Input, p.Options)
+		cls, err := svc.Classify(ctx, p.Input, p.Options)
 		if err != nil {
 			return nil, err
 		}

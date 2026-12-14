@@ -67,7 +67,7 @@ func TestTrace(t *testing.T) {
 	assert.Equal(t, ht.ResponseSize(), rt.ResponseSize())
 }
 
-func TestClients(t *testing.T) {
+func TestUnknownFunctions(t *testing.T) {
 	ctx := t.Context()
 	sa, _, _ := test.NewSessionBuilder().MustBuild()
 	eng := test.NewEngine()
@@ -78,10 +78,7 @@ func TestClients(t *testing.T) {
 			ref = "14115c03-b4c5-49e2-b9ac-390c43e9d7ce"
 		}
 
-		client, err := eng.Services().Client(sa, &flows.ServiceRequest{Service: svc, Ref: ref})
-		require.NoError(t, err, "%s: unexpected error", svc)
-
-		_, err = client.Do(ctx, "dance", nil)
-		assert.EqualError(t, err, "no such function dance", "%s: error mismatch", svc)
+		response := eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: svc, Ref: ref, Function: "dance"})
+		assert.Equal(t, &flows.ServiceError{Text: "no such function dance"}, response.Error, "%s: error mismatch", svc)
 	}
 }

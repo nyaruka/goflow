@@ -48,7 +48,7 @@ func TestServiceRequests(t *testing.T) {
 		"params": {"instructions": "Translate to French", "input": "Hello", "max_tokens": 100}
 	}`), jsonx.MustMarshal(request))
 
-	response := flows.DoServiceRequest(ctx, eng.Services(), sa, request)
+	response := eng.Services().Do(ctx, sa, request)
 	assert.Nil(t, response.Error)
 	test.AssertEqualJSON(t, []byte(`{"output": "H3110", "tokens": {"input": 45, "output": 78}}`), response.Result)
 
@@ -61,20 +61,20 @@ func TestServiceRequests(t *testing.T) {
 	assert.EqualError(t, err, "error reading result: json: cannot unmarshal string into Go value of type services.LLMGenerateResult")
 
 	// errors finding the service or doing the request are part of the response
-	response = flows.DoServiceRequest(ctx, eng.Services(), sa, &flows.ServiceRequest{Service: "fax"})
+	response = eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: "fax"})
 	assert.Equal(t, &flows.ServiceError{Text: "no such service fax"}, response.Error)
 
-	response = flows.DoServiceRequest(ctx, eng.Services(), sa, services.NewLLMGenerate("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Summarize", "Hello", 100))
+	response = eng.Services().Do(ctx, sa, services.NewLLMGenerate("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Summarize", "Hello", 100))
 	assert.Equal(t, &flows.ServiceError{Text: "no such model 653a3fa3-ff59-4a89-93c3-a8b9486ec479"}, response.Error)
 
-	response = flows.DoServiceRequest(ctx, eng.Services(), sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "dance"})
+	response = eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "dance"})
 	assert.Equal(t, &flows.ServiceError{Text: "no such function dance"}, response.Error)
 
-	response = flows.DoServiceRequest(ctx, eng.Services(), sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "generate", Params: []byte(`[]`)})
+	response = eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "generate", Params: []byte(`[]`)})
 	assert.Equal(t, &flows.ServiceError{Text: "error reading params: json: cannot unmarshal array into Go value of type services.LLMGenerateParams"}, response.Error)
 
 	// as are errors from the service itself
-	response = flows.DoServiceRequest(ctx, eng.Services(), sa, services.NewLLMGenerate(gpt.UUID(), "Translate to Spanish", "error", 100))
+	response = eng.Services().Do(ctx, sa, services.NewLLMGenerate(gpt.UUID(), "Translate to Spanish", "error", 100))
 	assert.NotNil(t, response.Error)
 }
 

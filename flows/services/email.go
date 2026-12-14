@@ -34,16 +34,8 @@ func ReadEmailSend(request *flows.ServiceRequest) (*EmailSendParams, error) {
 	return readParams(request.Params, &EmailSendParams{})
 }
 
-// NewEmailClient returns a client which does email requests with the given email service
-func NewEmailClient(svc flows.EmailService) flows.ServiceClient {
-	return &emailClient{svc: svc}
-}
-
-type emailClient struct {
-	svc flows.EmailService
-}
-
-func (c *emailClient) Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
+// DoEmail does an email request with the given email service, by calling the method its function names
+func DoEmail(ctx context.Context, svc flows.EmailService, function string, params json.RawMessage) (json.RawMessage, error) {
 	switch function {
 	case FunctionEmailSend:
 		p, err := readParams(params, &EmailSendParams{})
@@ -51,7 +43,7 @@ func (c *emailClient) Do(ctx context.Context, function string, params json.RawMe
 			return nil, err
 		}
 
-		if err := c.svc.Send(ctx, p.Addresses, p.Subject, p.Body); err != nil {
+		if err := svc.Send(ctx, p.Addresses, p.Subject, p.Body); err != nil {
 			return nil, err
 		}
 

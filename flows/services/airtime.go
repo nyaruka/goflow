@@ -62,16 +62,8 @@ func ReadAirtimeCreate(request *flows.ServiceRequest, response *flows.ServiceRes
 	return p, r, nil
 }
 
-// NewAirtimeClient returns a client which does airtime requests with the given airtime service
-func NewAirtimeClient(svc flows.AirtimeService) flows.ServiceClient {
-	return &airtimeClient{svc: svc}
-}
-
-type airtimeClient struct {
-	svc flows.AirtimeService
-}
-
-func (c *airtimeClient) Do(ctx context.Context, function string, params json.RawMessage) (json.RawMessage, error) {
+// DoAirtime does an airtime request with the given airtime service, by calling the method its function names
+func DoAirtime(ctx context.Context, svc flows.AirtimeService, function string, params json.RawMessage) (json.RawMessage, error) {
 	switch function {
 	case FunctionAirtimeCreate:
 		p, err := readParams(params, &AirtimeCreateParams{})
@@ -81,7 +73,7 @@ func (c *airtimeClient) Do(ctx context.Context, function string, params json.Raw
 
 		httpLogger := &core.HTTPLogger{}
 
-		t, err := c.svc.Create(ctx, p.TransferUUID, p.Sender, p.Recipient, p.Amounts, httpLogger.Log)
+		t, err := svc.Create(ctx, p.TransferUUID, p.Sender, p.Recipient, p.Amounts, httpLogger.Log)
 		if err != nil {
 			return nil, err
 		}

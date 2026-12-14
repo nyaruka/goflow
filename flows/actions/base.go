@@ -90,7 +90,7 @@ func executeRequester(ctx context.Context, a flows.Requester, run flows.Run, ste
 		return err
 	}
 
-	response := flows.DoServiceRequest(ctx, run.Session().Engine().Services(), run.Session().Assets(), request)
+	response := run.Session().Engine().Services().Do(ctx, run.Session().Assets(), request)
 	return a.Respond(ctx, run, step, request, response, log)
 }
 
