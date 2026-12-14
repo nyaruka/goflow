@@ -76,6 +76,13 @@ func (a *baseAction) Inspect(dependency func(assets.Reference), local func(strin
 	// nothing to declare
 }
 
+// creates the error event for the given error from a service
+func serviceErrorEvent(e *flows.ServiceError) *events.Error {
+	evt := events.NewError(e.Text, e.Code)
+	evt.Extra = e.Extra
+	return evt
+}
+
 // executes an action which makes a service request, by doing its request with the engine's own services
 func executeRequester(ctx context.Context, a flows.Requester, run flows.Run, step flows.Step, log events.EventLogger) error {
 	request, err := a.Request(ctx, run, step, log)

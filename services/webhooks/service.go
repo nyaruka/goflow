@@ -2,12 +2,14 @@ package webhooks
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/nyaruka/gocommon/httpx"
+	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/engine"
 )
@@ -55,11 +57,10 @@ func NewService(httpClient *http.Client, defaultHeaders map[string]string, block
 	}
 }
 
-// IsBlocked returns whether the host of the given URL matches or is a subdomain of one of our
-// configured blocked domains. The trailing dot of a fully qualified name is stripped first - it
-// resolves to the same host, so leaving it on would let "example.com." slip past a block on
-// "example.com".
-func (s *service) IsBlocked(u *url.URL) bool {
+// whether the host of the given URL matches or is a subdomain of one of our configured blocked domains. The trailing
+// dot of a fully qualified name is stripped first - it resolves to the same host, so leaving it on would let
+// "example.com." slip past a block on "example.com".
+func (s *service) isBlocked(u *url.URL) bool {
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	for _, domain := range s.blockedDomains {
 		if host == domain || strings.HasSuffix(host, "."+domain) {
@@ -70,6 +71,11 @@ func (s *service) IsBlocked(u *url.URL) bool {
 }
 
 func (s *service) Call(request *http.Request) (*httpx.Trace, error) {
+	if s.isBlocked(request.URL) {
+		host := request.URL.Hostname()
+		return nil, flows.NewServiceError(fmt.Sprintf("Webhook calls to %s are not allowed", host), events.ErrorCodeURLBlocked, "hostname", host)
+	}
+
 	// set any headers with defaults
 	for k, v := range s.defaultHeaders {
 		if request.Header.Get(k) == "" {

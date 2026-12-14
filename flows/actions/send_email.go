@@ -109,8 +109,10 @@ func (a *SendEmail) Request(ctx context.Context, run flows.Run, step flows.Step,
 
 // Respond logs whether the email was sent
 func (a *SendEmail) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
-	if response.Error != "" {
-		log(events.NewError(fmt.Sprintf("Unable to send email: %s", response.Error), ""))
+	if response.Error != nil {
+		evt := serviceErrorEvent(response.Error)
+		evt.Text = fmt.Sprintf("Unable to send email: %s", evt.Text)
+		log(evt)
 		return nil
 	}
 

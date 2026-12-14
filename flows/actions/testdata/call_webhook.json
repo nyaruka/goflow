@@ -380,9 +380,9 @@
         },
         "events": [
             {
-                "uuid": "01969b47-307b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
                 "type": "error",
-                "created_on": "2025-05-04T12:30:57.123456789Z",
+                "created_on": "2025-05-04T12:30:59.123456789Z",
                 "text": "Webhook calls to graph.facebook.com are not allowed",
                 "code": "url:blocked",
                 "extra": {

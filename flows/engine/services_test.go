@@ -1,6 +1,8 @@
 package engine_test
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/nyaruka/gocommon/jsonx"
@@ -47,7 +49,7 @@ func TestServiceRequests(t *testing.T) {
 	}`), jsonx.MustMarshal(request))
 
 	response := flows.DoServiceRequest(ctx, eng.Services(), sa, request)
-	assert.Equal(t, "", response.Error)
+	assert.Nil(t, response.Error)
 	test.AssertEqualJSON(t, []byte(`{"output": "H3110", "tokens": {"input": 45, "output": 78}}`), response.Result)
 
 	params, resp, err := services.ReadLLMGenerate(request, response)
@@ -60,18 +62,30 @@ func TestServiceRequests(t *testing.T) {
 
 	// errors finding the service or doing the request are part of the response
 	response = flows.DoServiceRequest(ctx, eng.Services(), sa, &flows.ServiceRequest{Service: "fax"})
-	assert.Equal(t, "no such service fax", response.Error)
+	assert.Equal(t, &flows.ServiceError{Text: "no such service fax"}, response.Error)
 
 	response = flows.DoServiceRequest(ctx, eng.Services(), sa, services.NewLLMGenerate("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Summarize", "Hello", 100))
-	assert.Equal(t, "no such model 653a3fa3-ff59-4a89-93c3-a8b9486ec479", response.Error)
+	assert.Equal(t, &flows.ServiceError{Text: "no such model 653a3fa3-ff59-4a89-93c3-a8b9486ec479"}, response.Error)
 
 	response = flows.DoServiceRequest(ctx, eng.Services(), sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "dance"})
-	assert.Equal(t, "no such function dance", response.Error)
+	assert.Equal(t, &flows.ServiceError{Text: "no such function dance"}, response.Error)
 
 	response = flows.DoServiceRequest(ctx, eng.Services(), sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "generate", Params: []byte(`[]`)})
-	assert.Equal(t, "error reading params: json: cannot unmarshal array into Go value of type services.LLMGenerateParams", response.Error)
+	assert.Equal(t, &flows.ServiceError{Text: "error reading params: json: cannot unmarshal array into Go value of type services.LLMGenerateParams"}, response.Error)
 
 	// as are errors from the service itself
 	response = flows.DoServiceRequest(ctx, eng.Services(), sa, services.NewLLMGenerate(gpt.UUID(), "Translate to Spanish", "error", 100))
-	assert.NotEqual(t, "", response.Error)
+	assert.NotNil(t, response.Error)
+}
+
+func TestServiceErrors(t *testing.T) {
+	err := flows.NewServiceError("Webhook calls to example.com are not allowed", "url:blocked", "hostname", "example.com")
+	assert.Equal(t, "Webhook calls to example.com are not allowed", err.Error())
+	test.AssertEqualJSON(t, []byte(`{"text": "Webhook calls to example.com are not allowed", "code": "url:blocked", "extra": {"hostname": "example.com"}}`), jsonx.MustMarshal(err))
+
+	// a service error keeps its code and extra, even when wrapped
+	assert.Equal(t, err, flows.AsServiceError(fmt.Errorf("calling: %w", err)))
+
+	// any other error just has its text
+	assert.Equal(t, &flows.ServiceError{Text: "boom"}, flows.AsServiceError(errors.New("boom")))
 }

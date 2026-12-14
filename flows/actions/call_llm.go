@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -90,8 +89,8 @@ func (a *CallLLM) Request(ctx context.Context, run flows.Run, step flows.Step, l
 
 // Respond sets the output local from the response of the LLM
 func (a *CallLLM) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
-	if response.Error != "" {
-		return a.fail(run, log, events.NewRawError(errors.New(response.Error)))
+	if response.Error != nil {
+		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
 
 	model := run.Session().Assets().Models().Get(a.LLM.UUID)

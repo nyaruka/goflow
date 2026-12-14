@@ -3,7 +3,6 @@ package actions
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/nyaruka/gocommon/httpx"
@@ -130,8 +129,8 @@ func (a *CallResthook) Request(ctx context.Context, run flows.Run, step flows.St
 
 // Respond logs each subscriber call and sets @webhook from the one picked as the result
 func (a *CallResthook) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
-	if response.Error != "" {
-		log(events.NewRawError(errors.New(response.Error)))
+	if response.Error != nil {
+		log(serviceErrorEvent(response.Error))
 		return nil
 	}
 
@@ -154,8 +153,8 @@ func (a *CallResthook) Respond(ctx context.Context, run flows.Run, step flows.St
 	}
 
 	// a subscriber that couldn't be posted to stops the action
-	if result.Error != "" {
-		log(events.NewRawError(errors.New(result.Error)))
+	if result.Error != nil {
+		log(serviceErrorEvent(result.Error))
 		return nil
 	}
 

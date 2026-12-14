@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/nyaruka/gocommon/urns"
@@ -85,7 +84,7 @@ func (a *TransferAirtime) Request(ctx context.Context, run flows.Run, step flows
 	// fail if the contact doesn't have a phone URN we can send airtime to
 	telURNs := run.Contact().URNs().WithScheme(urns.Phone.Prefix)
 	if len(telURNs) == 0 {
-		return nil, a.fail(run, log, errors.New("can't transfer airtime to contact without a phone number"))
+		return nil, a.fail(run, log, events.NewError("can't transfer airtime to contact without a phone number", ""))
 	}
 
 	recipient := telURNs[0]
@@ -98,7 +97,7 @@ func (a *TransferAirtime) Request(ctx context.Context, run flows.Run, step flows
 	}
 
 	if _, err := run.Session().Engine().Services().Airtime(run.Session().Assets()); err != nil {
-		return nil, a.fail(run, log, err)
+		return nil, a.fail(run, log, events.NewRawError(err))
 	}
 
 	// pre-allocate the event UUID so the service can pass it through to the provider as a stable reference
@@ -109,13 +108,13 @@ func (a *TransferAirtime) Request(ctx context.Context, run flows.Run, step flows
 
 // Respond logs the created transfer and sets the output local to its UUID
 func (a *TransferAirtime) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
-	if response.Error != "" {
-		return a.fail(run, log, errors.New(response.Error))
+	if response.Error != nil {
+		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
 
 	params, result, err := services.ReadAirtimeCreate(request, response)
 	if err != nil {
-		return a.fail(run, log, err)
+		return a.fail(run, log, events.NewRawError(err))
 	}
 
 	evt := events.NewAirtimeCreated(params.TransferUUID, result.Transfer(), result.HTTPLogs)
@@ -125,9 +124,9 @@ func (a *TransferAirtime) Respond(ctx context.Context, run flows.Run, step flows
 	return nil
 }
 
-// logs the given error and clears the output local
-func (a *TransferAirtime) fail(run flows.Run, log events.EventLogger, err error) error {
-	log(events.NewRawError(err))
+// logs the given error event and clears the output local
+func (a *TransferAirtime) fail(run flows.Run, log events.EventLogger, e events.Event) error {
+	log(e)
 	run.Locals().Set(TransferAirtimeOutputLocal, "")
 	return nil
 }

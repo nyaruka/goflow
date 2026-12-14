@@ -12,6 +12,7 @@ import (
 
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/jsonx"
+	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
 )
 
@@ -40,18 +41,18 @@ type WebhookResthookParams struct {
 	Payload string   `json:"payload"`
 }
 
-// WebhookResult is the result of a single HTTP request. Its trace is nil if no request could be made.
+// WebhookResult is the result of a single HTTP request. Its trace is nil if no request could be made. A response
+// which exceeded the size limit has an error with the code events.WarningCodeWebhookResponseSize.
 type WebhookResult struct {
-	Trace            *Trace `json:"trace,omitempty"`
-	Error            string `json:"error,omitempty"`
-	ResponseTooLarge bool   `json:"response_too_large,omitempty"`
+	Trace *Trace              `json:"trace,omitempty"`
+	Error *flows.ServiceError `json:"error,omitempty"`
 }
 
 // WebhookResthookResult is the result of posting to the subscribers of a resthook. If posting to a subscriber
 // couldn't be attempted, the error says why and no later subscribers were posted to.
 type WebhookResthookResult struct {
-	Calls []*WebhookResult `json:"calls"`
-	Error string           `json:"error,omitempty"`
+	Calls []*WebhookResult    `json:"calls"`
+	Error *flows.ServiceError `json:"error,omitempty"`
 }
 
 // Trace is an HTTP trace in a form which can be stored and read back
@@ -174,7 +175,7 @@ func (c *webhookClient) Do(ctx context.Context, function string, params json.Raw
 		for _, u := range p.URLs {
 			req, err := http.NewRequestWithContext(ctx, "POST", u, strings.NewReader(p.Payload))
 			if err != nil {
-				result.Error = err.Error()
+				result.Error = flows.AsServiceError(err)
 				break
 			}
 
@@ -196,9 +197,10 @@ func (c *webhookClient) call(req *http.Request) *WebhookResult {
 	if trace != nil {
 		result.Trace = NewTrace(trace)
 	}
-	if err != nil {
-		result.Error = err.Error()
-		result.ResponseTooLarge = errors.Is(err, httpx.ErrResponseSize)
+	if errors.Is(err, httpx.ErrResponseSize) {
+		result.Error = flows.NewServiceError(err.Error(), events.WarningCodeWebhookResponseSize)
+	} else if err != nil {
+		result.Error = flows.AsServiceError(err)
 	}
 	return result
 }

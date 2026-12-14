@@ -3,8 +3,8 @@ package flows
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
-	"net/url"
 
 	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/gocommon/httpx"
@@ -39,8 +39,39 @@ type ServiceRequest struct {
 // ServiceResponse is the response to a service request, with either its result or an error
 type ServiceResponse struct {
 	Result    json.RawMessage `json:"result,omitempty"`
-	Error     string          `json:"error,omitempty"`
+	Error     *ServiceError   `json:"error,omitempty"`
 	ElapsedMS int64           `json:"elapsed_ms,omitempty"`
+}
+
+// ServiceError is an error from a service, in the form of the error event it becomes in the flow. Services return one
+// to give an error a code which flows and editors can recognize.
+type ServiceError struct {
+	Text  string            `json:"text"`
+	Code  string            `json:"code,omitempty"`
+	Extra map[string]string `json:"extra,omitempty"`
+}
+
+// NewServiceError creates a new service error, with extra values given as key/value pairs
+func NewServiceError(text, code string, extra ...string) *ServiceError {
+	var m map[string]string
+	if len(extra) > 0 {
+		m = make(map[string]string, len(extra)/2)
+		for i := 0; i+1 < len(extra); i += 2 {
+			m[extra[i]] = extra[i+1]
+		}
+	}
+	return &ServiceError{Text: text, Code: code, Extra: m}
+}
+
+func (e *ServiceError) Error() string { return e.Text }
+
+// AsServiceError returns the given error as a service error, keeping the code and extra of one a service returned
+func AsServiceError(err error) *ServiceError {
+	var se *ServiceError
+	if errors.As(err, &se) {
+		return se
+	}
+	return &ServiceError{Text: err.Error()}
 }
 
 // ServiceClient does service requests with a particular service
@@ -52,14 +83,14 @@ type ServiceClient interface {
 func DoServiceRequest(ctx context.Context, svcs Services, sa SessionAssets, request *ServiceRequest) *ServiceResponse {
 	client, err := svcs.Client(sa, request)
 	if err != nil {
-		return &ServiceResponse{Error: err.Error()}
+		return &ServiceResponse{Error: AsServiceError(err)}
 	}
 
 	start := dates.Now()
 
 	result, err := client.Do(ctx, request.Function, request.Params)
 	if err != nil {
-		return &ServiceResponse{Error: err.Error(), ElapsedMS: dates.Since(start).Milliseconds()}
+		return &ServiceResponse{Error: AsServiceError(err), ElapsedMS: dates.Since(start).Milliseconds()}
 	}
 
 	return &ServiceResponse{Result: result, ElapsedMS: dates.Since(start).Milliseconds()}
@@ -72,11 +103,9 @@ type EmailService interface {
 
 // WebhookService provides webhook functionality to the engine
 type WebhookService interface {
-	// Call makes the given HTTP request and returns the trace
+	// Call makes the given HTTP request and returns the trace. It can refuse a request, e.g. to a blocked domain, by
+	// returning a ServiceError with a code and no trace.
 	Call(request *http.Request) (*httpx.Trace, error)
-
-	// IsBlocked returns whether the given URL is in a blocked domain and shouldn't be called from flows
-	IsBlocked(u *url.URL) bool
 }
 
 // ModelService provides model functionality to the engine

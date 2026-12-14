@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -113,8 +112,7 @@ func (a *CallWebhook) Request(ctx context.Context, run flows.Run, step flows.Ste
 	// left holding the result of a previous call
 	run.SetWebhook(nil)
 
-	svc, err := run.Session().Engine().Services().Webhook(run.Session().Assets())
-	if err != nil {
+	if _, err := run.Session().Engine().Services().Webhook(run.Session().Assets()); err != nil {
 		log(events.NewRawError(err))
 		return nil, nil
 	}
@@ -157,26 +155,13 @@ func (a *CallWebhook) Request(ctx context.Context, run flows.Run, step flows.Ste
 		return nil, nil
 	}
 
-	// in theory this can't fail because we've already validated the URL.. but just in case
-	parsed, err := url.Parse(evaluatedURL)
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil, nil
-	}
-
-	// the service decides which domains are blocked for this session's workspace
-	if svc.IsBlocked(parsed) {
-		log(events.NewError(fmt.Sprintf("Webhook calls to %s are not allowed", parsed.Hostname()), events.ErrorCodeURLBlocked, "hostname", parsed.Hostname()))
-		return nil, nil
-	}
-
 	return services.NewWebhookCall(method, evaluatedURL, headers, body), nil
 }
 
 // Respond logs the call and sets @webhook from its result
 func (a *CallWebhook) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
-	if response.Error != "" {
-		log(events.NewRawError(errors.New(response.Error)))
+	if response.Error != nil {
+		log(serviceErrorEvent(response.Error))
 		return nil
 	}
 
@@ -214,17 +199,17 @@ func (a *CallWebhook) Inspect(dependency func(assets.Reference), local func(stri
 // logs the error, if any, of a call made by the webhook service, and returns it - a response exceeding the size limit
 // is only a warning because the call is still recorded (as a connection error) and the flow routes on that as usual
 func logCallError(result *services.WebhookResult, run flows.Run, log events.EventLogger) error {
-	if result.Error == "" {
+	if result.Error == nil {
 		return nil
 	}
 
-	if result.ResponseTooLarge {
+	if result.Error.Code == events.WarningCodeWebhookResponseSize {
 		maxResponseBytes := run.Session().Engine().Options().MaxResponseBytes
 		log(events.NewWarning(fmt.Sprintf("Webhook response exceeded the limit of %d bytes", maxResponseBytes), events.WarningCodeWebhookResponseSize, "limit", strconv.Itoa(maxResponseBytes)))
 	} else {
-		log(events.NewError(result.Error, ""))
+		log(serviceErrorEvent(result.Error))
 	}
-	return errors.New(result.Error)
+	return result.Error
 }
 
 // determines the webhook status from the HTTP status code
