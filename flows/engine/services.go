@@ -1,10 +1,8 @@
 package engine
 
 import (
-	"context"
 	"errors"
 
-	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
 )
@@ -60,15 +58,4 @@ func (s *services) Model(m *core.Model) (flows.ModelService, error) {
 
 func (s *services) Airtime(sa flows.SessionAssets) (flows.AirtimeService, error) {
 	return s.airtime(sa)
-}
-
-func (s *services) Do(ctx context.Context, sa flows.SessionAssets, request flows.ServiceRequest) *flows.ServiceResponse {
-	start := dates.Now()
-
-	result, err := request.Do(ctx, s, sa)
-	if err != nil {
-		return &flows.ServiceResponse{Error: flows.AsServiceError(err), ElapsedMS: dates.Since(start).Milliseconds()}
-	}
-
-	return &flows.ServiceResponse{Result: result, ElapsedMS: dates.Since(start).Milliseconds()}
 }

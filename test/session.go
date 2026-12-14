@@ -653,12 +653,6 @@ func (b *SessionBuilder) WithMocks(mocks map[string][]*httpx.MockResponse) *Sess
 	return b
 }
 
-// WithEngine builds the session with the given engine
-func (b *SessionBuilder) WithEngine(eng flows.Engine) *SessionBuilder {
-	b.engine = eng
-	return b
-}
-
 // KeepSuspended leaves the session suspended at its first service request, rather than making its requests
 func (b *SessionBuilder) KeepSuspended() *SessionBuilder {
 	b.suspended = true

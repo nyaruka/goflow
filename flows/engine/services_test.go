@@ -42,20 +42,20 @@ func TestServiceRequests(t *testing.T) {
 	require.NotNil(t, gpt)
 
 	// a request is done by the service it's for
-	response := eng.Services().Do(ctx, sa, requests.NewModelGenerate(gpt.Reference(), "Translate to French", "Hello", 100))
+	response := flows.DoRequest(ctx, eng.Services(), sa, requests.NewModelGenerate(gpt.Reference(), "Translate to French", "Hello", 100))
 	assert.Nil(t, response.Error)
 	assert.Equal(t, &core.ModelResponse{Output: "H3110", Tokens: core.ModelTokens{Input: 45, Output: 78}}, response.Result)
 
 	// errors finding the service or doing the request are part of the response
-	response = eng.Services().Do(ctx, sa, requests.NewModelGenerate(assets.NewModelReference("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Gone"), "Summarize", "Hello", 100))
+	response = flows.DoRequest(ctx, eng.Services(), sa, requests.NewModelGenerate(assets.NewModelReference("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Gone"), "Summarize", "Hello", 100))
 	assert.Equal(t, &flows.ServiceError{Text: "no such model 653a3fa3-ff59-4a89-93c3-a8b9486ec479"}, response.Error)
 	assert.Nil(t, response.Result)
 
-	response = engine.NewBuilder().Build().Services().Do(ctx, sa, requests.NewEmailSend([]string{"bob@example.com"}, "Hi", "Hello"))
+	response = flows.DoRequest(ctx, engine.NewBuilder().Build().Services(), sa, requests.NewEmailSend([]string{"bob@example.com"}, "Hi", "Hello"))
 	assert.Equal(t, &flows.ServiceError{Text: "no email service factory configured"}, response.Error)
 
 	// as are errors from the service itself
-	response = eng.Services().Do(ctx, sa, requests.NewModelGenerate(gpt.Reference(), "Translate to Spanish", "error", 100))
+	response = flows.DoRequest(ctx, eng.Services(), sa, requests.NewModelGenerate(gpt.Reference(), "Translate to Spanish", "error", 100))
 	assert.NotNil(t, response.Error)
 }
 

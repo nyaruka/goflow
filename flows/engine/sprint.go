@@ -53,6 +53,7 @@ var _ flows.Segment = (*segment)(nil)
 type sprint struct {
 	uuid      flows.SprintUUID
 	isInitial bool
+	steps     int
 	events    []events.Event
 	segments  []flows.Segment
 	flows     []flows.Flow

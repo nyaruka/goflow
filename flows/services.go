@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/gocommon/httpx"
 	"github.com/nyaruka/gocommon/i18n"
 	"github.com/nyaruka/gocommon/urns"
@@ -23,9 +24,17 @@ type Services interface {
 	Webhook(SessionAssets) (WebhookService, error)
 	Model(*core.Model) (ModelService, error)
 	Airtime(SessionAssets) (AirtimeService, error)
+}
 
-	// Do does the given request with the service it's for, and returns its response
-	Do(context.Context, SessionAssets, ServiceRequest) *ServiceResponse
+// DoRequest does the given request with the given services, and returns its response
+func DoRequest(ctx context.Context, svcs Services, sa SessionAssets, request ServiceRequest) *ServiceResponse {
+	start := dates.Now()
+
+	result, err := request.Do(ctx, svcs, sa)
+	if err != nil {
+		return &ServiceResponse{Error: AsServiceError(err), ElapsedMS: dates.Since(start).Milliseconds()}
+	}
+	return &ServiceResponse{Result: result, ElapsedMS: dates.Since(start).Milliseconds()}
 }
 
 // ServiceRequest is a request to a service, which can be stored and done later, somewhere else

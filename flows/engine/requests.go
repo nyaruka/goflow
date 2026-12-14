@@ -11,7 +11,7 @@ import (
 // joined with the parts which followed it.
 func MakeRequests(ctx context.Context, session flows.Session, sprint flows.Sprint) (flows.Sprint, error) {
 	for pending := session.PendingRequest(); pending != nil; pending = session.PendingRequest() {
-		response := session.Engine().Services().Do(ctx, session.Assets(), pending.Request)
+		response := flows.DoRequest(ctx, session.Engine().Services(), session.Assets(), pending.Request)
 
 		next, err := session.Respond(ctx, pending.UUID, response)
 		if err != nil {

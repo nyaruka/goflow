@@ -57,10 +57,8 @@ func newEngine(httpClient *http.Client) flows.Engine {
 		Build()
 }
 
-// MakeRequests makes each service request the given session is suspended at, as a host which stores them would, and
-// continues the session with its response, until it's no longer suspended. Each request and response is written as
-// JSON and read back, and so is the session while the request is made, so that tests prove they can all be stored. It
-// returns the session as read back, and the given sprint joined with the parts which followed it.
+// MakeRequests makes each service request the given session is suspended at and continues it with the response,
+// storing the session and response as JSON and reading them back each time, so that tests prove they can be stored.
 func MakeRequests(ctx context.Context, session flows.Session, sprint flows.Sprint) (flows.Session, flows.Sprint, error) {
 	for session.PendingRequest() != nil {
 		var err error
@@ -71,14 +69,9 @@ func MakeRequests(ctx context.Context, session flows.Session, sprint flows.Sprin
 
 		pending := session.PendingRequest()
 
-		request, err := requests.Read(jsonx.MustMarshal(pending.Request))
+		response, err := requests.ReadResponse(pending.Request, jsonx.MustMarshal(flows.DoRequest(ctx, session.Engine().Services(), session.Assets(), pending.Request)))
 		if err != nil {
-			return nil, nil, fmt.Errorf("error reading %s request: %w", pending.Request.Type(), err)
-		}
-
-		response, err := requests.ReadResponse(request, jsonx.MustMarshal(session.Engine().Services().Do(ctx, session.Assets(), request)))
-		if err != nil {
-			return nil, nil, fmt.Errorf("error reading %s response: %w", request.Type(), err)
+			return nil, nil, fmt.Errorf("error reading %s response: %w", pending.Request.Type(), err)
 		}
 
 		next, err := session.Respond(ctx, pending.UUID, response)
