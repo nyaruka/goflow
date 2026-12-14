@@ -9,7 +9,7 @@ import (
 	"github.com/nyaruka/gocommon/uuids"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/services"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 func init() {
@@ -54,17 +54,11 @@ func NewSendEmail(uuid flows.ActionUUID, addresses []string, subject string, bod
 
 // Execute creates the email events
 func (a *SendEmail) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	return executeRequester(ctx, a, run, step, log)
+	return executeServiceCaller(ctx, a, run, step, log)
 }
 
-// Request returns the request to send the email, or nil if there's nothing to send
-func (a *SendEmail) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
-	// without a service nothing can be sent, so the only error worth reporting is that
-	if _, err := run.Session().Engine().Services().Email(run.Session().Assets()); err != nil {
-		log(events.NewRawError(err))
-		return nil, nil
-	}
-
+// PrepareRequest returns the request to send the email, or nil if there's nothing to send
+func (a *SendEmail) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	localizedSubject, _ := run.GetText(uuids.UUID(a.UUID()), "subject", a.Subject)
 	evaluatedSubject, _ := run.EvaluateTemplate(ctx, localizedSubject, log)
 
@@ -104,11 +98,11 @@ func (a *SendEmail) Request(ctx context.Context, run flows.Run, step flows.Step,
 		return nil, nil
 	}
 
-	return services.NewEmailSend(evaluatedAddresses, evaluatedSubject, evaluatedBody), nil
+	return requests.NewEmailSend(evaluatedAddresses, evaluatedSubject, evaluatedBody), nil
 }
 
-// Respond logs whether the email was sent
-func (a *SendEmail) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// HandleResponse logs whether the email was sent
+func (a *SendEmail) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		evt := serviceErrorEvent(response.Error)
 		evt.Text = fmt.Sprintf("Unable to send email: %s", evt.Text)
@@ -116,12 +110,8 @@ func (a *SendEmail) Respond(ctx context.Context, run flows.Run, step flows.Step,
 		return nil
 	}
 
-	params, err := services.ReadEmailSend(request)
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil
-	}
+	req := request.(*requests.EmailSend)
 
-	log(events.NewEmailSent(params.Addresses, params.Subject, params.Body))
+	log(events.NewEmailSent(req.Addresses, req.Subject, req.Body))
 	return nil
 }

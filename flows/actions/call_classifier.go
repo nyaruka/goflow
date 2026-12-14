@@ -9,7 +9,7 @@ import (
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/services"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 func init() {
@@ -84,11 +84,11 @@ func (a *CallClassifier) Validate() error {
 
 // Execute runs this action
 func (a *CallClassifier) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	return executeRequester(ctx, a, run, step, log)
+	return executeServiceCaller(ctx, a, run, step, log)
 }
 
-// Request returns the request to the model, or nil if it can't be made
-func (a *CallClassifier) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
+// PrepareRequest returns the request to the model, or nil if it can't be made
+func (a *CallClassifier) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	model := run.Session().Assets().Models().Get(a.Model.UUID)
 	if model == nil {
 		return nil, a.fail(run, log, events.NewDependencyError(a.Model))
@@ -97,32 +97,20 @@ func (a *CallClassifier) Request(ctx context.Context, run flows.Run, step flows.
 		return nil, a.fail(run, log, events.NewError(fmt.Sprintf("model %s does not have the classify role", a.Model.UUID), ""))
 	}
 
-	if _, err := run.Session().Engine().Services().Model(model); err != nil {
-		return nil, a.fail(run, log, events.NewRawError(err))
-	}
-
 	input, _ := run.EvaluateTemplate(ctx, a.Input, log)
 
-	return services.NewLLMClassify(model.UUID(), input, a.Options), nil
+	return requests.NewModelClassify(model.Reference(), input, a.Options), nil
 }
 
-// Respond sets the output local from the response of the model
-func (a *CallClassifier) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// HandleResponse sets the output local from the response of the model
+func (a *CallClassifier) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
 
-	model := run.Session().Assets().Models().Get(a.Model.UUID)
-	if model == nil {
-		return a.fail(run, log, events.NewDependencyError(a.Model))
-	}
+	req, cls := request.(*requests.ModelClassify), response.Result.(*core.Classification)
 
-	params, cls, err := services.ReadLLMClassify(request, response)
-	if err != nil {
-		return a.fail(run, log, events.NewRawError(err))
-	}
-
-	log(events.NewClassifierCalled(model.Reference(), params.Input, params.Options, cls, time.Duration(response.ElapsedMS)*time.Millisecond))
+	log(events.NewClassifierCalled(req.Model, req.Input, req.Options, cls, time.Duration(response.ElapsedMS)*time.Millisecond))
 
 	if !cls.Confidence.Meets(a.RequiredConfidence) {
 		run.Locals().Set(a.OutputLocal, ClassifierNoneOutput)

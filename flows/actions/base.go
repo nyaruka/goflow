@@ -83,15 +83,15 @@ func serviceErrorEvent(e *flows.ServiceError) *events.Error {
 	return evt
 }
 
-// executes an action which makes a service request, by doing its request with the engine's own services
-func executeRequester(ctx context.Context, a flows.Requester, run flows.Run, step flows.Step, log events.EventLogger) error {
-	request, err := a.Request(ctx, run, step, log)
+// executes an action which calls a service, by doing its request with the engine's own services
+func executeServiceCaller(ctx context.Context, a flows.ServiceCaller, run flows.Run, step flows.Step, log events.EventLogger) error {
+	request, err := a.PrepareRequest(ctx, run, step, log)
 	if err != nil || request == nil {
 		return err
 	}
 
 	response := run.Session().Engine().Services().Do(ctx, run.Session().Assets(), request)
-	return a.Respond(ctx, run, step, request, response, log)
+	return a.HandleResponse(ctx, run, step, request, response, log)
 }
 
 // LocalizationUUID gets the UUID which identifies this object for localization

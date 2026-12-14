@@ -114,7 +114,7 @@ func (s *service) Call(request *http.Request) (*httpx.Trace, error) {
 	if errors.Is(sizeErr, httpx.ErrResponseSize) {
 		// response body exceeded our limit
 		trace.ResponseBody = nil
-		return trace, httpx.ErrResponseSize
+		return trace, &flows.WebhookResponseSizeError{Limit: s.maxResponseBytes}
 	}
 
 	if err != nil && trace.Response == nil {

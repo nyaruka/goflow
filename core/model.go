@@ -66,8 +66,8 @@ type ModelTokens struct {
 
 // ModelResponse is the response from a model service call
 type ModelResponse struct {
-	Output string
-	Tokens ModelTokens
+	Output string      `json:"output"`
+	Tokens ModelTokens `json:"tokens"`
 }
 
 // ClassifierOption is an option that input can be classified as. The description helps the model decide whether the
@@ -103,10 +103,10 @@ func (c ClassifierConfidence) Meets(required ClassifierConfidence) bool {
 
 // Classification is the result of a model service classification call
 type Classification struct {
-	Option        string               // the name of the chosen option, which must be one of the given options
-	Confidence    ClassifierConfidence // confidence in the chosen option
-	Probabilities map[string]float64   // per-option probabilities, if the model provides them, which may be partial
-	Tokens        ModelTokens
+	Option        string               `json:"option"`                  // the name of the chosen option, which must be one of the given options
+	Confidence    ClassifierConfidence `json:"confidence"`              // confidence in the chosen option
+	Probabilities map[string]float64   `json:"probabilities,omitempty"` // per-option probabilities, if the model provides them, which may be partial
+	Tokens        ModelTokens          `json:"tokens"`
 }
 
 // Translation is the result of translating items of text

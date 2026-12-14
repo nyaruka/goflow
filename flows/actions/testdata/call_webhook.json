@@ -996,26 +996,26 @@
         }
     },
     {
-        "description": "Single error event and nothing evaluated if there is no webhook service",
+        "description": "Error event from the request if there is no webhook service",
         "service_error": "no service for you",
         "action": {
             "type": "call_webhook",
             "uuid": "ad154980-7bf7-4ab8-8728-545fd6378912",
             "method": "GET",
-            "url": "@(\"\")"
+            "url": "http://temba.io/"
         },
         "events": [
             {
-                "uuid": "01969b47-307b-76f8-b774-0a98171a0712",
+                "uuid": "01969b47-384b-76f8-b774-0a98171a0712",
                 "type": "error",
-                "created_on": "2025-05-04T12:30:57.123456789Z",
+                "created_on": "2025-05-04T12:30:59.123456789Z",
                 "text": "no service for you"
             }
         ],
         "webhook": null,
         "locals_after": {},
         "templates": [
-            "@(\"\")"
+            "http://temba.io/"
         ],
         "inspection": {
             "counts": {

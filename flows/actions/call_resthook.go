@@ -10,7 +10,7 @@ import (
 	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/services"
+	"github.com/nyaruka/goflow/flows/requests"
 )
 
 // ResthookPayload is the POST payload used by resthooks
@@ -88,11 +88,11 @@ func NewCallResthook(uuid flows.ActionUUID, resthook string, resultName string) 
 
 // Execute runs this action
 func (a *CallResthook) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	return executeRequester(ctx, a, run, step, log)
+	return executeServiceCaller(ctx, a, run, step, log)
 }
 
-// Request returns the request to post to the resthook's subscribers, or nil if there are none
-func (a *CallResthook) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
+// PrepareRequest returns the request to post to the resthook's subscribers, or nil if there are none
+func (a *CallResthook) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	// @webhook always reflects this action - cleared now so that if we never get as far as making a call, it isn't
 	// left holding the result of a previous call
 	run.SetWebhook(nil)
@@ -119,43 +119,28 @@ func (a *CallResthook) Request(ctx context.Context, run flows.Run, step flows.St
 		return nil, nil
 	}
 
-	if _, err := run.Session().Engine().Services().Webhook(run.Session().Assets()); err != nil {
-		log(events.NewRawError(err))
-		return nil, nil
-	}
-
-	return services.NewWebhookResthook(resthook.Subscribers(), payload), nil
+	return requests.NewResthookCall(resthook.Subscribers(), payload), nil
 }
 
-// Respond logs each subscriber call and sets @webhook from the one picked as the result
-func (a *CallResthook) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// HandleResponse logs each subscriber call and sets @webhook from the one picked as the result
+func (a *CallResthook) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		log(serviceErrorEvent(response.Error))
 		return nil
 	}
 
-	result, err := services.ReadWebhookResthook(response)
-	if err != nil {
-		log(events.NewRawError(err))
-		return nil
-	}
+	result := response.Result.(*requests.ResthookCallResult)
 
 	calls := make([]*httpx.Trace, 0, len(result.Calls))
 
 	for _, c := range result.Calls {
-		logCallError(c, run, log)
+		logCallError(c, log)
 
 		if c.Trace != nil {
 			trace := c.Trace.HTTP()
 			calls = append(calls, trace)
-			log(events.NewWebhookCalled(trace, callStatus(trace, nil, true), a.Resthook))
+			log(events.NewWebhookCalled(trace, callStatus(trace, false, true), a.Resthook))
 		}
-	}
-
-	// a subscriber that couldn't be posted to stops the action
-	if result.Error != nil {
-		log(serviceErrorEvent(result.Error))
-		return nil
 	}
 
 	asResult := a.pickResultCall(calls)
@@ -167,7 +152,7 @@ func (a *CallResthook) Respond(ctx context.Context, run flows.Run, step flows.St
 	run.SetWebhook(call)
 
 	if a.ResultName != "" && call != nil {
-		a.saveLegacyWebhookResult(run, step, a.ResultName, call, callStatus(asResult, nil, true), log)
+		a.saveLegacyWebhookResult(run, step, a.ResultName, call, callStatus(asResult, false, true), log)
 	}
 
 	return nil
@@ -178,7 +163,7 @@ func (a *CallResthook) pickResultCall(calls []*httpx.Trace) *httpx.Trace {
 	var lastSuccess, last410, lastFailure *httpx.Trace
 
 	for _, call := range calls {
-		status := callStatus(call, nil, true)
+		status := callStatus(call, false, true)
 
 		if status == core.CallStatusSuccess {
 			lastSuccess = call

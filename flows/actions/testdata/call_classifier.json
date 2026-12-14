@@ -713,7 +713,7 @@
         }
     },
     {
-        "description": "Single error event and nothing evaluated if there is no model service",
+        "description": "Error event from the request if there is no model service",
         "service_error": "no service for you",
         "action": {
             "type": "call_classifier",
@@ -740,6 +740,16 @@
                 "uuid": "01969b47-307b-76f8-b774-0a98171a0712",
                 "type": "error",
                 "created_on": "2025-05-04T12:30:57.123456789Z",
+                "text": "Error evaluating expression: division by zero",
+                "code": "expression",
+                "extra": {
+                    "expression": "@(1 / 0)"
+                }
+            },
+            {
+                "uuid": "01969b47-401b-76f8-a7eb-cc4cc9ec3e6b",
+                "type": "error",
+                "created_on": "2025-05-04T12:31:01.123456789Z",
                 "text": "no service for you"
             }
         ],

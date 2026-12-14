@@ -122,15 +122,15 @@ type Action interface {
 	Inspect(func(assets.Reference), func(string), func(*ResultInfo))
 }
 
-// Requester is an action which calls a service through a request, which is data that could be done somewhere else
-type Requester interface {
+// ServiceCaller is an action which calls a service through a request, which is data that could be done somewhere else
+type ServiceCaller interface {
 	Action
 
-	// Request returns the request the action needs doing, or nil if it has none to make
-	Request(context.Context, Run, Step, events.EventLogger) (*ServiceRequest, error)
+	// PrepareRequest returns the request the action needs doing, or nil if it has none to make
+	PrepareRequest(context.Context, Run, Step, events.EventLogger) (ServiceRequest, error)
 
-	// Respond gives the action the response to its request
-	Respond(context.Context, Run, Step, *ServiceRequest, *ServiceResponse, events.EventLogger) error
+	// HandleResponse gives the action the response to its request
+	HandleResponse(context.Context, Run, Step, ServiceRequest, *ServiceResponse, events.EventLogger) error
 }
 
 // Category is how routers map results to exits

@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/nyaruka/gocommon/jsonx"
+	"github.com/nyaruka/goflow/assets"
+	"github.com/nyaruka/goflow/core"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/engine"
-	"github.com/nyaruka/goflow/flows/services"
+	"github.com/nyaruka/goflow/flows/requests"
 	"github.com/nyaruka/goflow/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -39,42 +41,21 @@ func TestServiceRequests(t *testing.T) {
 	gpt := sa.Models().Get("14115c03-b4c5-49e2-b9ac-390c43e9d7ce")
 	require.NotNil(t, gpt)
 
-	// a request is done by the service of the model it's for, and its result read back by the engine
-	request := services.NewLLMGenerate(gpt.UUID(), "Translate to French", "Hello", 100)
-	test.AssertEqualJSON(t, []byte(`{
-		"service": "llm",
-		"ref": "14115c03-b4c5-49e2-b9ac-390c43e9d7ce",
-		"function": "generate",
-		"params": {"instructions": "Translate to French", "input": "Hello", "max_tokens": 100}
-	}`), jsonx.MustMarshal(request))
-
-	response := eng.Services().Do(ctx, sa, request)
+	// a request is done by the service it's for
+	response := eng.Services().Do(ctx, sa, requests.NewModelGenerate(gpt.Reference(), "Translate to French", "Hello", 100))
 	assert.Nil(t, response.Error)
-	test.AssertEqualJSON(t, []byte(`{"output": "H3110", "tokens": {"input": 45, "output": 78}}`), response.Result)
-
-	params, resp, err := services.ReadLLMGenerate(request, response)
-	require.NoError(t, err)
-	assert.Equal(t, "Translate to French", params.Instructions)
-	assert.Equal(t, "H3110", resp.Output)
-
-	_, _, err = services.ReadLLMGenerate(request, &flows.ServiceResponse{Result: []byte(`"nonsense"`)})
-	assert.EqualError(t, err, "error reading result: json: cannot unmarshal string into Go value of type services.LLMGenerateResult")
+	assert.Equal(t, &core.ModelResponse{Output: "H3110", Tokens: core.ModelTokens{Input: 45, Output: 78}}, response.Result)
 
 	// errors finding the service or doing the request are part of the response
-	response = eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: "fax"})
-	assert.Equal(t, &flows.ServiceError{Text: "no such service fax"}, response.Error)
-
-	response = eng.Services().Do(ctx, sa, services.NewLLMGenerate("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Summarize", "Hello", 100))
+	response = eng.Services().Do(ctx, sa, requests.NewModelGenerate(assets.NewModelReference("653a3fa3-ff59-4a89-93c3-a8b9486ec479", "Gone"), "Summarize", "Hello", 100))
 	assert.Equal(t, &flows.ServiceError{Text: "no such model 653a3fa3-ff59-4a89-93c3-a8b9486ec479"}, response.Error)
+	assert.Nil(t, response.Result)
 
-	response = eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "dance"})
-	assert.Equal(t, &flows.ServiceError{Text: "no such function dance"}, response.Error)
-
-	response = eng.Services().Do(ctx, sa, &flows.ServiceRequest{Service: services.LLM, Ref: string(gpt.UUID()), Function: "generate", Params: []byte(`[]`)})
-	assert.Equal(t, &flows.ServiceError{Text: "error reading params: json: cannot unmarshal array into Go value of type services.LLMGenerateParams"}, response.Error)
+	response = engine.NewBuilder().Build().Services().Do(ctx, sa, requests.NewEmailSend([]string{"bob@example.com"}, "Hi", "Hello"))
+	assert.Equal(t, &flows.ServiceError{Text: "no email service factory configured"}, response.Error)
 
 	// as are errors from the service itself
-	response = eng.Services().Do(ctx, sa, services.NewLLMGenerate(gpt.UUID(), "Translate to Spanish", "error", 100))
+	response = eng.Services().Do(ctx, sa, requests.NewModelGenerate(gpt.Reference(), "Translate to Spanish", "error", 100))
 	assert.NotNil(t, response.Error)
 }
 

@@ -9,7 +9,7 @@ import (
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/excellent/types"
 	"github.com/nyaruka/goflow/flows"
-	"github.com/nyaruka/goflow/flows/services"
+	"github.com/nyaruka/goflow/flows/requests"
 	"github.com/shopspring/decimal"
 )
 
@@ -76,11 +76,11 @@ func NewTransferAirtime(uuid flows.ActionUUID, amounts map[string]decimal.Decima
 // Execute executes the transfer action
 // Execute runs this action
 func (a *TransferAirtime) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	return executeRequester(ctx, a, run, step, log)
+	return executeServiceCaller(ctx, a, run, step, log)
 }
 
-// Request returns the request to create the transfer, or nil if it can't be made
-func (a *TransferAirtime) Request(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (*flows.ServiceRequest, error) {
+// PrepareRequest returns the request to create the transfer, or nil if it can't be made
+func (a *TransferAirtime) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	// fail if the contact doesn't have a phone URN we can send airtime to
 	telURNs := run.Contact().URNs().WithScheme(urns.Phone.Prefix)
 	if len(telURNs) == 0 {
@@ -96,28 +96,21 @@ func (a *TransferAirtime) Request(ctx context.Context, run flows.Run, step flows
 		sender, _ = urns.Parse(recipient.Scheme + ":" + channel.Address())
 	}
 
-	if _, err := run.Session().Engine().Services().Airtime(run.Session().Assets()); err != nil {
-		return nil, a.fail(run, log, events.NewRawError(err))
-	}
-
 	// pre-allocate the event UUID so the service can pass it through to the provider as a stable reference
 	transferUUID := events.NewEventUUID()
 
-	return services.NewAirtimeCreate(transferUUID, sender, recipient.Identity(), a.Amounts), nil
+	return requests.NewAirtimeCreate(transferUUID, sender, recipient.Identity(), a.Amounts), nil
 }
 
-// Respond logs the created transfer and sets the output local to its UUID
-func (a *TransferAirtime) Respond(ctx context.Context, run flows.Run, step flows.Step, request *flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
+// HandleResponse logs the created transfer and sets the output local to its UUID
+func (a *TransferAirtime) HandleResponse(ctx context.Context, run flows.Run, step flows.Step, request flows.ServiceRequest, response *flows.ServiceResponse, log events.EventLogger) error {
 	if response.Error != nil {
 		return a.fail(run, log, serviceErrorEvent(response.Error))
 	}
 
-	params, result, err := services.ReadAirtimeCreate(request, response)
-	if err != nil {
-		return a.fail(run, log, events.NewRawError(err))
-	}
+	req, result := request.(*requests.AirtimeCreate), response.Result.(*requests.AirtimeCreateResult)
 
-	evt := events.NewAirtimeCreated(params.TransferUUID, result.Transfer(), result.HTTPLogs)
+	evt := events.NewAirtimeCreated(req.TransferUUID, result.Transfer, result.HTTPLogs)
 	log(evt)
 
 	run.Locals().Set(TransferAirtimeOutputLocal, string(evt.UUID()))
