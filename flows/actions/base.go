@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"github.com/nyaruka/goflow/core/events"
 	"github.com/nyaruka/goflow/flows"
 	"github.com/nyaruka/goflow/flows/modifiers"
+	"github.com/nyaruka/goflow/flows/requests"
 	"github.com/nyaruka/goflow/utils"
 )
 
@@ -91,7 +93,40 @@ func executeServiceCaller(ctx context.Context, a flows.ServiceCaller, run flows.
 	}
 
 	response := run.Session().Engine().Services().Do(ctx, run.Session().Assets(), request)
+
+	// requests will be stored and done somewhere else, so until they are, every request and response goes through
+	// JSON here to prove that real ones can be - if one can't, the error is logged and the originals are used
+	readRequest, readResponse, err := roundTripRequest(request, response)
+	if err != nil {
+		log(events.NewError(fmt.Sprintf("Unable to round trip %s request: %s", request.Type(), err), ""))
+	} else {
+		request, response = readRequest, readResponse
+	}
+
 	return a.CompleteRequest(ctx, run, step, request, response, log)
+}
+
+// writes the given request and its response as JSON and reads them back
+func roundTripRequest(request flows.ServiceRequest, response *flows.ServiceResponse) (flows.ServiceRequest, *flows.ServiceResponse, error) {
+	requestJSON, err := json.Marshal(request)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error writing request: %w", err)
+	}
+	responseJSON, err := json.Marshal(response)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error writing response: %w", err)
+	}
+
+	readRequest, err := requests.Read(requestJSON)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error reading request: %w", err)
+	}
+	readResponse, err := requests.ReadResponse(readRequest, responseJSON)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error reading response: %w", err)
+	}
+
+	return readRequest, readResponse, nil
 }
 
 // LocalizationUUID gets the UUID which identifies this object for localization
