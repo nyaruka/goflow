@@ -1,3 +1,10 @@
+## v0.309.0 (2026-12-15)
+ * Skip building the expression context for templates without expressions
+ * Declare contact query attribute flags in one table
+ * Share set check and day range logic in contact query ES conversion
+ * Share docgen renderer helpers and read typed envelopes through shared registry helpers
+ * Simplify engine internals and use stdlib slices and maps helpers
+
 ## v0.308.0 (2026-12-14)
  * Suspend sessions at service requests for the caller to make
 
