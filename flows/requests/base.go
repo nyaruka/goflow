@@ -28,18 +28,7 @@ func (r *baseRequest) Type() string { return r.Type_ }
 
 // Read reads a request from the given JSON
 func Read(data []byte) (flows.ServiceRequest, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
-	if err != nil {
-		return nil, err
-	}
-
-	f := registeredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
-	}
-
-	request := f()
-	return request, utils.UnmarshalAndValidate(data, request)
+	return utils.ReadTyped(registeredTypes, data)
 }
 
 // ReadResponse reads the response to the given request from the given JSON

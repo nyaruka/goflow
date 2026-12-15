@@ -2,7 +2,6 @@ package waits
 
 import (
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/nyaruka/gocommon/dates"
@@ -74,14 +73,9 @@ type baseEnvelope struct {
 
 // ReadWait reads a wait from the given JSON
 func ReadWait(data []byte) (flows.Wait, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
+	f, err := utils.LookupType(registeredTypes, data)
 	if err != nil {
 		return nil, err
-	}
-
-	f := registeredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
 	}
 	return f(data)
 }

@@ -416,16 +416,5 @@ func currentLocale(run flows.Run, lang i18n.Language) i18n.Locale {
 
 // Read reads an action from the given JSON
 func Read(data []byte) (flows.Action, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
-	if err != nil {
-		return nil, err
-	}
-
-	f := registeredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
-	}
-
-	action := f()
-	return action, utils.UnmarshalAndValidate(data, action)
+	return utils.ReadTyped(registeredTypes, data)
 }

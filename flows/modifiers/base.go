@@ -3,7 +3,6 @@ package modifiers
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/core"
@@ -77,14 +76,9 @@ func ReevaluateGroups(env envs.Environment, contact *core.Contact, log events.Ev
 
 // Read reads a modifier from the given JSON
 func Read(sa flows.SessionAssets, data []byte, missing assets.MissingCallback) (flows.Modifier, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
+	f, err := utils.LookupType(RegisteredTypes, data)
 	if err != nil {
 		return nil, err
-	}
-
-	f := RegisteredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
 	}
 	return f(sa, data, missing)
 }
