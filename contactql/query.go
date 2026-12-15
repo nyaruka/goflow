@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nyaruka/gocommon/i18n"
 	"github.com/nyaruka/gocommon/urns"
 	"github.com/nyaruka/goflow/assets"
 	"github.com/nyaruka/goflow/envs"
@@ -169,7 +168,7 @@ func (c *Condition) ValueAsFlow(resolver Resolver) assets.Flow {
 func (c *Condition) resolveValueType(resolver Resolver) assets.FieldType {
 	switch c.propType {
 	case PropertyTypeAttribute:
-		return attributes[c.propKey]
+		return attributes[c.propKey].valueType
 	case PropertyTypeURN:
 		return assets.FieldTypeText
 	case PropertyTypeField:
@@ -198,23 +197,23 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 		return NewQueryError(ErrUnknownProperty, fmt.Sprintf("can't resolve '%s' to attribute, scheme or field", c.propKey)).WithExtra("property", c.propKey)
 	}
 
+	// rules of a fixed attribute only apply to conditions on that attribute, not a scheme or field with the same key
+	var attr attribute
+	if c.propType == PropertyTypeAttribute {
+		attr = attributes[c.propKey]
+	}
+
 	switch c.operator {
 	case OpContains:
-		if c.propKey == AttributeName {
-			if len(tokenizeNameValue(c.value)) == 0 {
-				return NewQueryError(ErrInvalidPartialName, fmt.Sprintf("contains operator on name requires token of minimum length %d", minNameTokenContainsLength)).WithExtra("min_token_length", strconv.Itoa(minNameTokenContainsLength))
-			}
-		} else if c.propKey == AttributeURN || c.propType == PropertyTypeURN {
-			if len(c.value) < minURNContainsLength {
-				return NewQueryError(ErrInvalidPartialURN, fmt.Sprintf("contains operator on URN requires value of minimum length %d", minURNContainsLength)).WithExtra("min_value_length", strconv.Itoa(minURNContainsLength))
-			}
-		} else if c.propKey == AttributeEmail {
-			if len(c.value) < minURNContainsLength {
-				return NewQueryError(ErrInvalidPartialEmail, fmt.Sprintf("contains operator on email requires value of minimum length %d", minURNContainsLength)).WithExtra("min_value_length", strconv.Itoa(minURNContainsLength))
-			}
-		} else {
-			// ~ can only be used with the name/email/urn attributes or actual URNs
+		checkContains := attr.checkContains
+		if c.propType == PropertyTypeURN {
+			checkContains = checkURNContains
+		}
+		if checkContains == nil {
 			return NewQueryError(ErrUnsupportedContains, "contains conditions can only be used with name, email or URN values").WithExtra("property", c.propKey)
+		}
+		if err := checkContains(c.value); err != nil {
+			return err
 		}
 
 	case OpGreaterThan, OpGreaterThanOrEqual, OpLessThan, OpLessThanOrEqual:
@@ -223,10 +222,8 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 		}
 	}
 
-	// if existence check, disallow certain attributes
 	if c.IsSetCheck() {
-		switch c.propKey {
-		case AttributeUUID, AttributeID, AttributeRef, AttributeStatus, AttributeCreatedOn, AttributeTickets:
+		if attr.noSetCheck {
 			return NewQueryError(ErrUnsupportedSetCheck, fmt.Sprintf("can't check whether '%s' is set or not set", c.propKey)).WithExtra("property", c.propKey).WithExtra("operator", string(c.operator))
 		}
 	} else {
@@ -243,40 +240,9 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 			}
 		}
 
-		// for some text attributes, do some additional validation
-		if c.propType == PropertyTypeAttribute {
-			if c.propKey == AttributeGroup && resolver != nil {
-				group := c.ValueAsGroup(resolver)
-				if group == nil {
-					return NewQueryError(ErrInvalidGroup, fmt.Sprintf("'%s' is not a valid group name", c.value)).WithExtra("value", c.value)
-				}
-			} else if (c.propKey == AttributeFlow || c.propKey == AttributeHistory) && resolver != nil {
-				flow := c.ValueAsFlow(resolver)
-				if flow == nil {
-					return NewQueryError(ErrInvalidFlow, fmt.Sprintf("'%s' is not a valid flow name", c.value)).WithExtra("value", c.value)
-				}
-			} else if c.propKey == AttributeID {
-				// IDs are integers in the index, so anything else would make for an invalid search
-				if _, err := strconv.ParseInt(c.value, 10, 64); err != nil {
-					return NewQueryError(ErrInvalidNumber, fmt.Sprintf("'%s' is not a valid contact ID", c.value)).WithExtra("value", c.value)
-				}
-			} else if c.propKey == AttributeStatus {
-				val := strings.ToLower(c.value)
-				if val != "active" && val != "blocked" && val != "stopped" && val != "archived" {
-					return NewQueryError(ErrInvalidStatus, fmt.Sprintf("'%s' is not a valid contact status", c.value)).WithExtra("value", c.value)
-				}
-			} else if c.propKey == AttributeTicket {
-				val := strings.ToLower(c.value)
-				if val != "pending" && val != "open" {
-					return NewQueryError(ErrInvalidTicketStatus, fmt.Sprintf("'%s' is not a valid ticket status", c.value)).WithExtra("value", c.value)
-				}
-			} else if c.propKey == AttributeLanguage {
-				if c.value != "" {
-					_, err := i18n.ParseLanguage(c.value)
-					if err != nil {
-						return NewQueryError(ErrInvalidLanguage, fmt.Sprintf("'%s' is not a valid language code", c.value)).WithExtra("value", c.value)
-					}
-				}
+		if attr.checkValue != nil {
+			if err := attr.checkValue(c.value, resolver); err != nil {
+				return err
 			}
 		}
 	}

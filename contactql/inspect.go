@@ -19,7 +19,8 @@ type Inspection struct {
 
 // Inspect extracts information about a query
 func Inspect(query *ContactQuery) *Inspection {
-	attributes := make(map[string]bool)
+	attrs := make(map[string]bool)
+	allowAsGroup := true
 	schemes := make(map[string]bool)
 	refs := make([]assets.Reference, 0)
 	refsSeen := make(map[string]bool)
@@ -34,7 +35,11 @@ func Inspect(query *ContactQuery) *Inspection {
 	walk(query.Root(), func(c *Condition) {
 		switch c.propType {
 		case PropertyTypeAttribute:
-			attributes[c.propKey] = true
+			attrs[c.propKey] = true
+
+			if attributes[c.propKey].noGroups {
+				allowAsGroup = false
+			}
 
 			if c.propKey == AttributeGroup && c.value != "" {
 				if query.resolver != nil {
@@ -68,11 +73,8 @@ func Inspect(query *ContactQuery) *Inspection {
 		}
 	}
 
-	// can't turn a query into a group if it uses id, ref, status, group, flow or history
-	allowAsGroup := !(attributes[AttributeID] || attributes[AttributeRef] || attributes[AttributeStatus] || attributes[AttributeGroup] || attributes[AttributeFlow] || attributes[AttributeHistory])
-
 	return &Inspection{
-		Attributes:   utils.EnsureNonNil(slices.Sorted(maps.Keys(attributes))),
+		Attributes:   utils.EnsureNonNil(slices.Sorted(maps.Keys(attrs))),
 		Schemes:      utils.EnsureNonNil(slices.Sorted(maps.Keys(schemes))),
 		Fields:       fieldRefs,
 		Groups:       groupRefs,

@@ -642,8 +642,8 @@ func (c *Contact) ReevaluateQueryBasedGroups(env envs.Environment) ([]*Group, []
 
 // QueryProperty resolves a contact query search key for this contact
 //
-// Note that this method excludes id, ref, group and flow search attributes as those are disallowed
-// query based groups.
+// Note that this is only used to evaluate query based groups, so it doesn't resolve the attributes which contactql
+// disallows in those.
 func (c *Contact) QueryProperty(env envs.Environment, key string, propType contactql.PropertyType) []any {
 	if propType == contactql.PropertyTypeAttribute {
 		switch key {
