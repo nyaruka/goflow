@@ -22,6 +22,8 @@ func TestParseQuery(t *testing.T) {
 			static.NewField("165def68-3216-4ebf-96bc-f6f1ee5bd966", "state", "State", assets.FieldTypeState),
 			static.NewField("85baf5e1-b57a-46dc-a726-a84e8c4229c7", "dob", "DOB", assets.FieldTypeDatetime),
 			static.NewField("85baf5e1-b57a-46dc-a726-a84e8c4229c7", "language", "Language", assets.FieldTypeText), // conflicts with language attribute
+			static.NewField("0c5e7e1b-6d0b-4d3c-9b0e-5a6f0a1b7c11", "email", "Email", assets.FieldTypeText),       // conflicts with email attribute
+			static.NewField("5d0c3b1f-8f52-4f0e-a3c1-9e2b7d4c6a22", "status", "Status", assets.FieldTypeText),     // conflicts with status attribute
 		},
 		[]assets.Flow{
 			static.NewFlow("f87fd7cd-e501-4394-9cff-62309af85138", "Registration", []byte(`{}`)),
@@ -113,6 +115,15 @@ func TestParseQuery(t *testing.T) {
 		{text: `FIELDS.AGE != "45"`, parsed: `fields.age != 45`, resolver: resolver},
 		{text: `gender ~ M`, err: "contains conditions can only be used with name, email or URN values", resolver: resolver},
 		{text: `fields.language = "EN"`, parsed: `fields.language = "EN"`, resolver: resolver},
+
+		// rules of an attribute don't apply to a field or scheme with the same key
+		{text: `fields.email ~ example.com`, err: "contains conditions can only be used with name, email or URN values", resolver: resolver},
+		{text: `fields.email ~ ex`, err: "contains conditions can only be used with name, email or URN values", resolver: resolver},
+		{text: `fields.status = ""`, parsed: `fields.status = ""`, resolver: resolver},
+		{text: `fields.status = "unknown"`, parsed: `fields.status = "unknown"`, resolver: resolver},
+		{text: `urns.status = ""`, parsed: `urns.status = ""`, resolver: resolver},
+		{text: `urns.name ~ "bob"`, parsed: `urns.name ~ "bob"`, resolver: resolver},
+		{text: `urns.name ~ "bo"`, err: "contains operator on URN requires value of minimum length 3", resolver: resolver},
 
 		// lt/lte/gt/gte comparisons
 		{text: `Age > "18"`, parsed: `fields.age > 18`, resolver: resolver},
