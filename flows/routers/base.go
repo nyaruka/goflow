@@ -192,18 +192,7 @@ type baseEnvelope struct {
 
 // Read reads a router from the given JSON
 func Read(data []byte) (flows.Router, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
-	if err != nil {
-		return nil, err
-	}
-
-	f := registeredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
-	}
-
-	router := f()
-	return router, utils.UnmarshalAndValidate(data, router)
+	return utils.ReadTyped(registeredTypes, data)
 }
 
 func (r *baseRouter) unmarshal(e *baseEnvelope) error {

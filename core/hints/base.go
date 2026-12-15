@@ -1,8 +1,6 @@
 package hints
 
 import (
-	"fmt"
-
 	"github.com/nyaruka/goflow/utils"
 )
 
@@ -36,16 +34,5 @@ func (h *baseHint) Type() string { return h.Type_ }
 
 // Read reads a hint from the given JSON
 func Read(data []byte) (Hint, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
-	if err != nil {
-		return nil, err
-	}
-
-	f := registeredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
-	}
-
-	hint := f()
-	return hint, utils.UnmarshalAndValidate(data, hint)
+	return utils.ReadTyped(registeredTypes, data)
 }

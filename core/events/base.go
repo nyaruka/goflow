@@ -1,7 +1,6 @@
 package events
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/nyaruka/gocommon/dates"
@@ -69,16 +68,5 @@ func (e *BaseEvent) SetUser(u *assets.UserReference, via string) {
 
 // Read reads a single event from the given JSON
 func Read(data []byte) (Event, error) {
-	typeName, err := utils.ReadTypeFromJSON(data)
-	if err != nil {
-		return nil, err
-	}
-
-	f := registeredTypes[typeName]
-	if f == nil {
-		return nil, fmt.Errorf("unknown type: '%s'", typeName)
-	}
-
-	event := f()
-	return event, utils.UnmarshalAndValidate(data, event)
+	return utils.ReadTyped(registeredTypes, data)
 }

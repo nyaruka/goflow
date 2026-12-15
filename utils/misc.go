@@ -2,6 +2,7 @@ package utils
 
 import (
 	"cmp"
+	"fmt"
 )
 
 // Set converts a slice to a set (a K > bool map)
@@ -39,4 +40,33 @@ func ReadTypeFromJSON(data []byte) (string, error) {
 		return "", err
 	}
 	return t.Type, nil
+}
+
+// LookupType reads the type of the given JSON and returns what's registered for it
+func LookupType[V any](registry map[string]V, data []byte) (V, error) {
+	var zero V
+
+	typeName, err := ReadTypeFromJSON(data)
+	if err != nil {
+		return zero, err
+	}
+
+	v, found := registry[typeName]
+	if !found {
+		return zero, fmt.Errorf("unknown type: '%s'", typeName)
+	}
+	return v, nil
+}
+
+// ReadTyped reads the given JSON into a new instance of its type, taken from a registry of constructors. A value that
+// fails to unmarshal or validate is still returned alongside the error.
+func ReadTyped[T any](registry map[string]func() T, data []byte) (T, error) {
+	newFunc, err := LookupType(registry, data)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+
+	t := newFunc()
+	return t, UnmarshalAndValidate(data, t)
 }
