@@ -6,7 +6,7 @@ import (
 	"go/token"
 	"path"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
@@ -67,14 +67,12 @@ func FindAllTaggedItems(baseDir string) (map[string][]*TaggedItem, error) {
 
 	for t, v := range items {
 		if t == "version" {
-			sort.SliceStable(v, func(i, j int) bool {
-				iv := semver.MustParse(v[i].tagTitle)
-				jv := semver.MustParse(v[j].tagTitle)
-				return jv.LessThan(iv)
+			slices.SortStableFunc(v, func(a, b *TaggedItem) int {
+				return semver.MustParse(b.tagTitle).Compare(semver.MustParse(a.tagTitle))
 			})
 		} else {
 			// sort items by their tag value
-			sort.SliceStable(v, func(i, j int) bool { return v[i].tagValue < v[j].tagValue })
+			slices.SortStableFunc(v, func(a, b *TaggedItem) int { return strings.Compare(a.tagValue, b.tagValue) })
 		}
 	}
 

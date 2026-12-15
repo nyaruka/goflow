@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,8 +28,8 @@ var dynamicContextTypes = []string{"fields", "globals", "locals", "results", "ur
 type renderFunc func(*strings.Builder, *TaggedItem, flows.Session, flows.Session) error
 
 func init() {
-	registerContextFunc(createItemListContextFunc("type", renderTypeDoc))
-	registerContextFunc(createItemListContextFunc("operator", renderOperatorDoc))
+	registerContextFunc(createItemListContextFunc("type", renderExamplesDoc))
+	registerContextFunc(createItemListContextFunc("operator", renderExamplesDoc))
 	registerContextFunc(createItemListContextFunc("function", renderFunctionDoc))
 	registerContextFunc(createItemListContextFunc("asset", renderAssetDoc))
 	registerContextFunc(createItemListContextFunc("context", renderContextDoc))
@@ -80,60 +81,23 @@ func renderAssetDoc(output *strings.Builder, item *TaggedItem, session flows.Ses
 		return fmt.Errorf("unable to load example into asset source: %w", err)
 	}
 
-	output.WriteString(renderItemTitle(item))
-	output.WriteString(strings.Join(item.description, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```objectivec\n")
-	output.WriteString(string(marshaled))
-	output.WriteString("\n")
-	output.WriteString("```\n")
-	output.WriteString("\n")
+	writeItemDoc(output, item, "objectivec", string(marshaled))
 	return nil
 }
 
-func renderTypeDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
+// renders an item whose examples are expressions, each checked against its expected result
+func renderExamplesDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
 	if len(item.examples) == 0 {
-		return fmt.Errorf("no examples found for type %s/%s", item.tagValue, item.typeName)
+		return fmt.Errorf("no examples found for %s %s/%s", item.tagName, item.tagValue, item.typeName)
 	}
 
-	// check the examples
 	for _, ex := range item.examples {
 		if err := checkExample(session, ex); err != nil {
 			return err
 		}
 	}
 
-	output.WriteString(renderItemTitle(item))
-	output.WriteString(strings.Join(item.description, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```objectivec\n")
-	output.WriteString(strings.Join(item.examples, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```\n")
-	output.WriteString("\n")
-	return nil
-}
-
-func renderOperatorDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
-	if len(item.examples) == 0 {
-		return fmt.Errorf("no examples found for operator %s/%s", item.tagValue, item.typeName)
-	}
-
-	// check the examples
-	for _, ex := range item.examples {
-		if err := checkExample(session, ex); err != nil {
-			return err
-		}
-	}
-
-	output.WriteString(renderItemTitle(item))
-	output.WriteString(strings.Join(item.description, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```objectivec\n")
-	output.WriteString(strings.Join(item.examples, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```\n")
-	output.WriteString("\n")
+	writeItemDoc(output, item, "objectivec", strings.Join(item.examples, "\n"))
 	return nil
 }
 
@@ -161,11 +125,11 @@ func renderContextDoc(output *strings.Builder, item *TaggedItem, session flows.S
 	output.WriteString(renderItemTitle(item))
 
 	if defaultProp != nil {
-		output.WriteString(fmt.Sprintf("Defaults to %s (%s)\n\n", defaultProp.Help, renderPropertyType(defaultProp)))
+		fmt.Fprintf(output, "Defaults to %s (%s)\n\n", defaultProp.Help, renderPropertyType(defaultProp))
 	}
 
 	for _, p := range properties {
-		output.WriteString(fmt.Sprintf(" * `%s` %s (%s)\n", p.Key, p.Help, renderPropertyType(p)))
+		fmt.Fprintf(output, " * `%s` %s (%s)\n", p.Key, p.Help, renderPropertyType(p))
 	}
 	output.WriteString("\n")
 	return nil
@@ -192,7 +156,7 @@ func renderRootContext(items map[string][]*TaggedItem, session flows.Session, vo
 
 	output := &strings.Builder{}
 	for _, p := range properties {
-		output.WriteString(fmt.Sprintf(" * `%s` %s (%s)\n", p.Key, p.Help, renderPropertyType(p)))
+		fmt.Fprintf(output, " * `%s` %s (%s)\n", p.Key, p.Help, renderPropertyType(p))
 	}
 	output.WriteString("\n")
 
@@ -200,7 +164,7 @@ func renderRootContext(items map[string][]*TaggedItem, session flows.Session, vo
 }
 
 func renderPropertyType(p *completion.Property) string {
-	if p.Type == "any" || utils.StringSliceContains(dynamicContextTypes, p.Type, true) {
+	if p.Type == "any" || slices.Contains(dynamicContextTypes, p.Type) {
 		return p.Type
 	} else if p.Type == "text" || p.Type == "number" || p.Type == "datetime" {
 		return fmt.Sprintf("[type:%s]", p.Type)
@@ -209,51 +173,17 @@ func renderPropertyType(p *completion.Property) string {
 }
 
 func renderFunctionDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
-	if len(item.examples) == 0 {
-		return fmt.Errorf("no examples found for function %s", item.tagValue)
-	}
-
-	// check the function name is a registered function
-	_, exists := functions.XFUNCTIONS[item.tagValue]
-	if !exists {
+	if _, exists := functions.XFUNCTIONS[item.tagValue]; !exists {
 		return fmt.Errorf("docstring function tag %s isn't a registered function", item.tagValue)
 	}
 
-	// check the examples
-	for _, l := range item.examples {
-		if err := checkExample(session, l); err != nil {
-			return err
-		}
-	}
-
-	output.WriteString(renderItemTitle(item))
-	output.WriteString(strings.Join(item.description, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```objectivec\n")
-	output.WriteString(strings.Join(item.examples, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```\n")
-	output.WriteString("\n")
-	return nil
+	return renderExamplesDoc(output, item, session, voiceSession)
 }
 
 func renderEventDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
-	// try to parse our example
-	exampleJSON := []byte(strings.Join(item.examples, "\n"))
-	event, err := events.Read(exampleJSON)
+	_, exampleJSON, err := readExample(item, events.Read)
 	if err != nil {
-		return fmt.Errorf("unable to read event: %w", err)
-	}
-
-	// validate it
-	err = utils.Validate(event)
-	if err != nil {
-		return fmt.Errorf("unable to validate example: %w", err)
-	}
-
-	exampleJSON, err = jsonx.MarshalPretty(event)
-	if err != nil {
-		return fmt.Errorf("unable to marshal example: %w", err)
+		return err
 	}
 
 	output.WriteString(renderItemTitle(item))
@@ -261,33 +191,17 @@ func renderEventDoc(output *strings.Builder, item *TaggedItem, session flows.Ses
 
 	output.WriteString(`<div class="output_event">`)
 	output.WriteString("\n\n")
-	output.WriteString("```json\n")
-	output.WriteString(fmt.Sprintf("%s\n", exampleJSON))
-	output.WriteString("```\n")
+	writeCodeBlock(output, "json", string(exampleJSON))
 	output.WriteString(`</div>`)
-
 	output.WriteString("\n")
 
 	return nil
 }
 
 func renderActionDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
-	// try to parse our example
-	exampleJSON := []byte(strings.Join(item.examples, "\n"))
-	action, err := actions.Read(exampleJSON)
+	action, exampleJSON, err := readExample(item, actions.Read)
 	if err != nil {
-		return fmt.Errorf("unable to read action: %w", err)
-	}
-
-	// validate it
-	err = utils.Validate(action)
-	if err != nil {
-		return fmt.Errorf("unable to validate example: %w", err)
-	}
-
-	exampleJSON, err = jsonx.MarshalPretty(action)
-	if err != nil {
-		return fmt.Errorf("unable to marshal example: %w", err)
+		return err
 	}
 
 	// get the events created by this action
@@ -301,16 +215,12 @@ func renderActionDoc(output *strings.Builder, item *TaggedItem, session flows.Se
 
 	output.WriteString(`<div class="input_action"><h3>Action</h3>`)
 	output.WriteString("\n\n")
-	output.WriteString("```json\n")
-	output.WriteString(fmt.Sprintf("%s\n", exampleJSON))
-	output.WriteString("```\n")
+	writeCodeBlock(output, "json", string(exampleJSON))
 	output.WriteString(`</div>`)
 
 	output.WriteString(`<div class="output_event"><h3>Event</h3>`)
 	output.WriteString("\n\n")
-	output.WriteString("```json\n")
-	output.WriteString(fmt.Sprintf("%s\n", events))
-	output.WriteString("```\n")
+	writeCodeBlock(output, "json", string(events))
 	output.WriteString(`</div>`)
 	output.WriteString("\n")
 
@@ -318,61 +228,26 @@ func renderActionDoc(output *strings.Builder, item *TaggedItem, session flows.Se
 }
 
 func renderTriggerDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
-	// try to parse our example
-	exampleJSON := []byte(strings.Join(item.examples, "\n"))
-	trigger, err := triggers.Read(session.Assets(), exampleJSON, assets.PanicOnMissing)
+	_, exampleJSON, err := readExample(item, func(data []byte) (flows.Trigger, error) {
+		return triggers.Read(session.Assets(), data, assets.PanicOnMissing)
+	})
 	if err != nil {
-		return fmt.Errorf("unable to read trigger: %w", err)
+		return err
 	}
 
-	// validate it
-	err = utils.Validate(trigger)
-	if err != nil {
-		return fmt.Errorf("unable to validate example: %w", err)
-	}
-
-	exampleJSON, err = jsonx.MarshalPretty(trigger)
-	if err != nil {
-		return fmt.Errorf("unable to marshal example: %w", err)
-	}
-
-	output.WriteString(renderItemTitle(item))
-	output.WriteString(strings.Join(item.description, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```json\n")
-	output.WriteString(fmt.Sprintf("%s\n", exampleJSON))
-	output.WriteString("```\n")
-	output.WriteString("\n")
-
+	writeItemDoc(output, item, "json", string(exampleJSON))
 	return nil
 }
 
 func renderResumeDoc(output *strings.Builder, item *TaggedItem, session flows.Session, voiceSession flows.Session) error {
-	// try to parse our example
-	exampleJSON := []byte(strings.Join(item.examples, "\n"))
-	resume, err := resumes.Read(session.Assets(), exampleJSON, assets.PanicOnMissing)
+	_, exampleJSON, err := readExample(item, func(data []byte) (flows.Resume, error) {
+		return resumes.Read(session.Assets(), data, assets.PanicOnMissing)
+	})
 	if err != nil {
-		return fmt.Errorf("unable to read resume: %w", err)
+		return err
 	}
 
-	// validate it
-	if err := utils.Validate(resume); err != nil {
-		return fmt.Errorf("unable to validate example: %w", err)
-	}
-
-	exampleJSON, err = jsonx.MarshalPretty(resume)
-	if err != nil {
-		return fmt.Errorf("unable to marshal example: %w", err)
-	}
-
-	output.WriteString(renderItemTitle(item))
-	output.WriteString(strings.Join(item.description, "\n"))
-	output.WriteString("\n")
-	output.WriteString("```json\n")
-	output.WriteString(fmt.Sprintf("%s\n", exampleJSON))
-	output.WriteString("```\n")
-	output.WriteString("\n")
-
+	writeItemDoc(output, item, "json", string(exampleJSON))
 	return nil
 }
 
@@ -386,6 +261,38 @@ func renderVersionDoc(output *strings.Builder, item *TaggedItem, session flows.S
 
 func renderItemTitle(item *TaggedItem) string {
 	return fmt.Sprintf("<h2 class=\"item_title\"><a name=\"%[1]s:%[2]s\" href=\"#%[1]s:%[2]s\">%[3]s</a></h2>\n\n", item.tagName, item.tagValue, item.tagTitle)
+}
+
+// writes an item's title and description followed by a code block
+func writeItemDoc(output *strings.Builder, item *TaggedItem, lang, code string) {
+	output.WriteString(renderItemTitle(item))
+	output.WriteString(strings.Join(item.description, "\n"))
+	output.WriteString("\n")
+	writeCodeBlock(output, lang, code)
+	output.WriteString("\n")
+}
+
+func writeCodeBlock(output *strings.Builder, lang, code string) {
+	fmt.Fprintf(output, "```%s\n%s\n```\n", lang, code)
+}
+
+// reads an item's example with the given reader, validates it, and returns it with its canonical JSON
+func readExample[T any](item *TaggedItem, read func([]byte) (T, error)) (T, []byte, error) {
+	obj, err := read([]byte(strings.Join(item.examples, "\n")))
+	if err != nil {
+		return obj, nil, fmt.Errorf("unable to read %s: %w", item.tagName, err)
+	}
+
+	if err := utils.Validate(obj); err != nil {
+		return obj, nil, fmt.Errorf("unable to validate example: %w", err)
+	}
+
+	marshaled, err := jsonx.MarshalPretty(obj)
+	if err != nil {
+		return obj, nil, fmt.Errorf("unable to marshal example: %w", err)
+	}
+
+	return obj, marshaled, nil
 }
 
 func checkExample(session flows.Session, line string) error {
