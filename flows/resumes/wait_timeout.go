@@ -65,9 +65,7 @@ func readWaitTimeout(sa flows.SessionAssets, data []byte, missing assets.Missing
 
 	r := &WaitTimeout{event: e.Event}
 
-	if err := r.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
-		return nil, err
-	}
+	r.unmarshal(&e.baseEnvelope)
 
 	return r, nil
 }
@@ -76,9 +74,7 @@ func readWaitTimeout(sa flows.SessionAssets, data []byte, missing assets.Missing
 func (r *WaitTimeout) MarshalJSON() ([]byte, error) {
 	e := &waitTimeoutEnvelope{Event: r.event}
 
-	if err := r.marshal(&e.baseEnvelope); err != nil {
-		return nil, err
-	}
+	r.marshal(&e.baseEnvelope)
 
 	return jsonx.Marshal(e)
 }

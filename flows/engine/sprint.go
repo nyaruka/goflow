@@ -85,6 +85,14 @@ func (s *sprint) logEvent(e events.Event) {
 	s.events = append(s.events, e)
 }
 
+// returns a logger which stamps events with the given step
+func (s *sprint) stepLogger(step flows.Step) events.EventLogger {
+	return func(e events.Event) {
+		e.SetStep(eventStep(step))
+		s.logEvent(e)
+	}
+}
+
 func (s *sprint) logSegment(flow flows.Flow, node flows.Node, exit flows.Exit, operand string, dest flows.Node) {
 	s.segments = append(s.segments, &segment{
 		flow:        flow,

@@ -85,7 +85,7 @@ func readCampaign(sa flows.SessionAssets, data []byte, missing assets.MissingCal
 	}
 
 	t := &Campaign{}
-	if err := t.unmarshal(sa, e, missing); err != nil {
+	if err := t.unmarshal(e); err != nil {
 		return nil, err
 	}
 

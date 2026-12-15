@@ -63,10 +63,7 @@ func NewStartSession(uuid flows.ActionUUID, flow *assets.FlowReference, groups [
 
 // Execute runs our action
 func (a *StartSession) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	groupRefs, contactRefs, contactQuery, urnList, err := a.resolveRecipients(ctx, run, log)
-	if err != nil {
-		return err
-	}
+	groupRefs, contactRefs, contactQuery, urnList := a.resolveRecipients(ctx, run, log)
 
 	// check that flow exists - error event if not
 	flow, err := run.Session().Assets().Flows().Get(a.Flow.UUID)

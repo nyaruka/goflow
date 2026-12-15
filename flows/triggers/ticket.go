@@ -98,7 +98,7 @@ func readTicket(sa flows.SessionAssets, data []byte, missing assets.MissingCallb
 		t.ticket = e.Ticket.Unmarshal(sa.Topics(), sa.Users(), missing)
 	}
 
-	if err := t.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
+	if err := t.unmarshal(&e.baseEnvelope); err != nil {
 		return nil, err
 	}
 

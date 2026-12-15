@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
@@ -43,7 +44,7 @@ var messageFuncs = map[string]ErrorMessageFunc{
 func init() {
 	// use JSON tags as field names in validation error messages
 	valx.RegisterTagNameFunc(func(fld reflect.StructField) string {
-		name := strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
+		name, _, _ := strings.Cut(fld.Tag.Get("json"), ",")
 		if name == "" {
 			return "-"
 		}
@@ -123,14 +124,9 @@ func Validate(obj any) error {
 		parts := strings.Split(location, ".")[1:]
 
 		// and ignore any parts called - as these come from composition
-		newParts := make([]string, 0)
-		for _, part := range parts {
-			if part != "-" {
-				newParts = append(newParts, part)
-			}
-		}
+		parts = slices.DeleteFunc(parts, func(p string) bool { return p == "-" })
 
-		location = strings.Join(newParts, ".")
+		location = strings.Join(parts, ".")
 
 		// generate a more user friendly description of the problem
 		var problem string

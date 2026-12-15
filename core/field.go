@@ -2,7 +2,8 @@ package core
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/goflow/assets"
@@ -141,9 +142,7 @@ func NewFieldValues(fields *FieldAssets, values map[string]*Value, missing asset
 // Clone returns a clone of this set of field values
 func (f FieldValues) Clone() FieldValues {
 	clone := make(FieldValues, len(f))
-	for k, v := range f {
-		clone[k] = v
-	}
+	maps.Copy(clone, f)
 	return clone
 }
 
@@ -267,7 +266,7 @@ func (f FieldValues) Context(env envs.Environment) map[string]types.XValue {
 		}
 	}
 
-	sort.Strings(lines)
+	slices.Sort(lines)
 	entries["__default__"] = types.NewXText(strings.Join(lines, "\n"))
 
 	return entries

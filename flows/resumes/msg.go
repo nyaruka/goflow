@@ -76,9 +76,7 @@ func readMsg(sa flows.SessionAssets, data []byte, missing assets.MissingCallback
 
 	r := &Msg{event: e.Event}
 
-	if err := r.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
-		return nil, err
-	}
+	r.unmarshal(&e.baseEnvelope)
 
 	return r, nil
 }
@@ -89,9 +87,7 @@ func (r *Msg) MarshalJSON() ([]byte, error) {
 		Event: r.event,
 	}
 
-	if err := r.marshal(&e.baseEnvelope); err != nil {
-		return nil, err
-	}
+	r.marshal(&e.baseEnvelope)
 
 	return jsonx.Marshal(e)
 }

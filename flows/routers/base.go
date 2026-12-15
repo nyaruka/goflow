@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/nyaruka/gocommon/dates"
 	"github.com/nyaruka/gocommon/i18n"
@@ -124,21 +125,11 @@ func (r *baseRouter) validate(flow flows.Flow, exits []flows.Exit) error {
 }
 
 func (r *baseRouter) isValidCategory(uuid flows.CategoryUUID) bool {
-	for _, c := range r.categories {
-		if c.UUID() == uuid {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(r.categories, func(c flows.Category) bool { return c.UUID() == uuid })
 }
 
 func (r *baseRouter) isValidExit(uuid flows.ExitUUID, exits []flows.Exit) bool {
-	for _, e := range exits {
-		if e.UUID() == uuid {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(exits, func(e flows.Exit) bool { return e.UUID() == uuid })
 }
 
 // RouteTimeout routes in the case that this router's wait timed out

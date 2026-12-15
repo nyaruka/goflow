@@ -120,7 +120,7 @@ func readManual(sa flows.SessionAssets, data []byte, missing assets.MissingCallb
 		origin: e.Origin,
 	}
 
-	if err := t.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
+	if err := t.unmarshal(&e.baseEnvelope); err != nil {
 		return nil, err
 	}
 

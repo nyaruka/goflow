@@ -67,10 +67,7 @@ func NewSendBroadcast(uuid flows.ActionUUID, text string, attachments []string, 
 
 // Execute runs this action
 func (a *SendBroadcast) Execute(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) error {
-	groupRefs, contactRefs, contactQuery, urnList, err := a.resolveRecipients(ctx, run, log)
-	if err != nil {
-		return err
-	}
+	groupRefs, contactRefs, contactQuery, urnList := a.resolveRecipients(ctx, run, log)
 
 	// footgun prevention
 	if run.Session().BatchStart() && (len(groupRefs) > 0 || contactQuery != "") {

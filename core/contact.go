@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"net/mail"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -388,12 +389,7 @@ func (c *Contact) SetRoutes(routes []Route) bool {
 }
 
 func (c *Contact) HasURN(urn urns.URN) bool {
-	for _, u := range c.urns {
-		if u.Identity() == urn.Identity() {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(c.urns, func(u *URN) bool { return u.Identity() == urn.Identity() })
 }
 
 // SetAffinity sets the preferred URN/channel for this contact by moving it to the front of the list and returns whether

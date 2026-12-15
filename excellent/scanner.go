@@ -63,8 +63,14 @@ type xscanner struct {
 
 // NewXScanner returns a new instance of our excellent scanner
 func NewXScanner(r io.Reader, identifierTopLevels []string) Scanner {
+	// only buffer readers which can't already be read a rune at a time
+	runes, isRuneReader := r.(io.RuneReader)
+	if !isRuneReader {
+		runes = bufio.NewReader(r)
+	}
+
 	return &xscanner{
-		input:               newInput(bufio.NewReader(r)),
+		input:               newInput(runes),
 		identifierTopLevels: identifierTopLevels,
 		unescapeBody:        true,
 		braces:              true,

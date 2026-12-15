@@ -19,15 +19,10 @@ func ParsePhoneNumber(s string, country i18n.Country) string {
 		return ""
 	}
 
-	formatted, err := urns.ParseNumber(s, country, false, false)
-	if err != nil {
-		return ""
-	}
-
-	// TODO there is a problem in urns package where a number +810000000977123456 is considered valid because it allows
-	// unlimited zeros between the country code and the number... but our validation for phone URNs thinks it's too
-	// long, so we validate explicitly here
-	urn, err := urns.New(urns.Phone, formatted)
+	// TODO there is a problem in urns package where a number +810000000977123456 is considered a possible number
+	// because it allows unlimited zeros between the country code and the number... but our validation for phone URNs
+	// thinks it's too long, so we need a validated URN rather than just a parsed number
+	urn, err := urns.ParsePhone(s, country, false, false)
 	if err != nil {
 		return ""
 	}

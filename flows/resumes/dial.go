@@ -79,9 +79,7 @@ func readDial(sa flows.SessionAssets, data []byte, missing assets.MissingCallbac
 
 	r := &Dial{event: e.Event}
 
-	if err := r.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
-		return nil, err
-	}
+	r.unmarshal(&e.baseEnvelope)
 
 	return r, nil
 }
@@ -90,9 +88,7 @@ func readDial(sa flows.SessionAssets, data []byte, missing assets.MissingCallbac
 func (r *Dial) MarshalJSON() ([]byte, error) {
 	e := &dialEnvelope{Event: r.event}
 
-	if err := r.marshal(&e.baseEnvelope); err != nil {
-		return nil, err
-	}
+	r.marshal(&e.baseEnvelope)
 
 	return jsonx.Marshal(e)
 }

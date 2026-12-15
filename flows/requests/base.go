@@ -44,16 +44,16 @@ func Read(data []byte) (flows.ServiceRequest, error) {
 
 // ReadResponse reads the response to the given request from the given JSON
 func ReadResponse(request flows.ServiceRequest, data []byte) (*flows.ServiceResponse, error) {
+	// shadow the result so that it's left for the request to read
 	var e struct {
-		Result    json.RawMessage     `json:"result"`
-		Error     *flows.ServiceError `json:"error"`
-		ElapsedMS int64               `json:"elapsed_ms"`
+		flows.ServiceResponse
+		Result json.RawMessage `json:"result"`
 	}
 	if err := json.Unmarshal(data, &e); err != nil {
 		return nil, err
 	}
 
-	response := &flows.ServiceResponse{Error: e.Error, ElapsedMS: e.ElapsedMS}
+	response := &e.ServiceResponse
 
 	if len(e.Result) > 0 && string(e.Result) != "null" {
 		result, err := request.ReadResult(e.Result)

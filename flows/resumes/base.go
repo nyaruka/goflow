@@ -97,14 +97,12 @@ func Read(sa flows.SessionAssets, data []byte, missing assets.MissingCallback) (
 	return f(sa, data, missing)
 }
 
-func (r *baseResume) unmarshal(sa flows.SessionAssets, e *baseEnvelope, missing assets.MissingCallback) error {
+func (r *baseResume) unmarshal(e *baseEnvelope) {
 	r.type_ = e.Type
 	r.resumedOn = e.ResumedOn
-	return nil
 }
 
-func (r *baseResume) marshal(e *baseEnvelope) error {
+func (r *baseResume) marshal(e *baseEnvelope) {
 	e.Type = r.type_
 	e.ResumedOn = r.resumedOn
-	return nil
 }

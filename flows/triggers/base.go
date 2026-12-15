@@ -158,7 +158,7 @@ func Read(sa flows.SessionAssets, data []byte, missing assets.MissingCallback) (
 	return f(sa, data, missing)
 }
 
-func (t *baseTrigger) unmarshal(sa flows.SessionAssets, e *baseEnvelope, missing assets.MissingCallback) error {
+func (t *baseTrigger) unmarshal(e *baseEnvelope) error {
 	var err error
 
 	t.type_ = e.Type

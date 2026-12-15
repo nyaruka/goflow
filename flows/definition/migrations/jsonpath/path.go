@@ -75,7 +75,7 @@ func Visit(j any, path string, on func(any)) error {
 	if err != nil {
 		return err
 	}
-	visit(nil, j, p, on, nil)
+	visit(j, p, on, nil)
 	return nil
 }
 
@@ -91,22 +91,18 @@ func Transform(j any, path string, tx func(any, any, any) any) error {
 	if err != nil {
 		return err
 	}
-	visit(nil, j, p, nil, tx)
+	visit(j, p, nil, tx)
 	return nil
 }
 
-func visit(container, j any, path []string, on func(any), tx func(any, any, any) any) {
+func visit(j any, path []string, on func(any), tx func(any, any, any) any) {
 	selector := path[0]
 	rem := path[1:]
 
 	switch typed := j.(type) {
 	case map[string]any:
-		filter := func(k string, v any) bool {
-			return k == selector || selector == "*"
-		}
-
 		for k, val := range typed {
-			if filter(k, val) {
+			if k == selector || selector == "*" {
 				if len(rem) == 0 {
 					if tx != nil {
 						typed[k] = tx(j, k, val)
@@ -114,18 +110,15 @@ func visit(container, j any, path []string, on func(any), tx func(any, any, any)
 						on(val)
 					}
 				} else {
-					visit(j, val, rem, on, tx)
+					visit(val, rem, on, tx)
 				}
 			}
 		}
 	case []any:
 		index, err := strconv.Atoi(selector)
-		filter := func(i int, v any) bool {
-			return (i == index && err == nil) || selector == "*"
-		}
 
 		for i, val := range typed {
-			if filter(i, val) {
+			if (i == index && err == nil) || selector == "*" {
 				if len(rem) == 0 {
 					if tx != nil {
 						typed[i] = tx(j, i, val)
@@ -133,7 +126,7 @@ func visit(container, j any, path []string, on func(any), tx func(any, any, any)
 						on(val)
 					}
 				} else {
-					visit(j, val, rem, on, tx)
+					visit(val, rem, on, tx)
 				}
 			}
 		}

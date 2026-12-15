@@ -1,11 +1,11 @@
 package utils
 
 import (
-	"golang.org/x/exp/constraints"
+	"cmp"
 )
 
 // Set converts a slice to a set (a K > bool map)
-func Set[K constraints.Ordered](s []K) map[K]bool {
+func Set[K cmp.Ordered](s []K) map[K]bool {
 	m := make(map[K]bool, len(s))
 	for _, v := range s {
 		m[v] = true
