@@ -546,6 +546,7 @@ func TestHasExpressions(t *testing.T) {
 
 	assert.False(t, excellent.HasExpressions("", topLevels))
 	assert.False(t, excellent.HasExpressions("hi there", topLevels))
+	assert.False(t, excellent.HasExpressions("hi {there}", topLevels))
 	assert.False(t, excellent.HasExpressions("bob@gmail", topLevels))
 	assert.False(t, excellent.HasExpressions("@(", topLevels))
 	assert.True(t, excellent.HasExpressions("@foo", topLevels))

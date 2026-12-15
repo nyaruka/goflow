@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // XTokenType is a set of types than can be scanned
@@ -84,6 +85,14 @@ func (s *xscanner) SetUnescapeBody(unescape bool) {
 // SetBraces sets whether {{...}} expressions are recognized - disabled to scan templates written before they existed
 func (s *xscanner) SetBraces(braces bool) {
 	s.braces = braces
+}
+
+// MightHaveExpressions returns whether the given template could contain expressions or identifiers, without scanning
+// it. It errs towards true: false is a guarantee that the scanner passes the template through unchanged as body, so
+// evaluating it gives the template itself whatever the context. That makes NUL and invalid UTF-8 count too, as the
+// scanner ends at the first and replaces the second.
+func MightHaveExpressions(template string) bool {
+	return strings.ContainsAny(template, "@\x00") || strings.Contains(template, "{{") || !utf8.ValidString(template)
 }
 
 // scanExpression consumes the current rune and all contiguous pieces until the end of the expression
