@@ -2,7 +2,8 @@ package migrations
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
@@ -90,7 +91,7 @@ func migrate(data []byte, from *semver.Version, to *semver.Version, cfg *Config)
 	}
 
 	// sorted by earliest first
-	sort.SliceStable(versions, func(i, j int) bool { return versions[i].LessThan(versions[j]) })
+	slices.SortStableFunc(versions, (*semver.Version).Compare)
 
 	for _, version := range versions {
 		// we read the flow each time to ensure what we pass to the migration function uses the types it expects
@@ -130,9 +131,7 @@ func Clone(data []byte, depMapping map[uuids.UUID]uuids.UUID) ([]byte, error) {
 func remapUUIDs(data map[string]any, depMapping map[uuids.UUID]uuids.UUID) {
 	// copy in the dependency mappings into a master mapping of all UUIDs
 	mapping := make(map[uuids.UUID]uuids.UUID)
-	for k, v := range depMapping {
-		mapping[k] = v
-	}
+	maps.Copy(mapping, depMapping)
 
 	replaceUUID := func(u uuids.UUID) uuids.UUID {
 		if u == uuids.UUID("") {
@@ -179,12 +178,7 @@ func remapUUIDs(data map[string]any, depMapping map[uuids.UUID]uuids.UUID) {
 
 // extract the property names from a generic JSON object, sorted A-Z
 func objectProperties(obj map[string]any) []string {
-	props := make([]string, 0, len(obj))
-	for k := range obj {
-		props = append(props, k)
-	}
-	sort.Strings(props)
-	return props
+	return slices.Sorted(maps.Keys(obj))
 }
 
 // walks the given generic JSON invoking the given callbacks for each thing found

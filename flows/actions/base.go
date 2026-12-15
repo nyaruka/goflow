@@ -240,7 +240,7 @@ func (a *otherContactsAction) Inspect(dependency func(assets.Reference), local f
 	}
 }
 
-func (a *otherContactsAction) resolveRecipients(ctx context.Context, run flows.Run, log events.EventLogger) ([]*assets.GroupReference, []*core.ContactReference, string, []urns.URN, error) {
+func (a *otherContactsAction) resolveRecipients(ctx context.Context, run flows.Run, log events.EventLogger) ([]*assets.GroupReference, []*core.ContactReference, string, []urns.URN) {
 	groupSet := run.Session().Assets().Groups()
 
 	// copy URNs
@@ -293,7 +293,7 @@ func (a *otherContactsAction) resolveRecipients(ctx context.Context, run flows.R
 	contactQuery, _ := run.EvaluateTemplateText(ctx, a.ContactQuery, contactql.EscapeValue, true, log)
 	contactQuery = strings.TrimSpace(contactQuery)
 
-	return groupRefs, contactRefs, contactQuery, urnList, nil
+	return groupRefs, contactRefs, contactQuery, urnList
 }
 
 // utility struct for actions which create a message

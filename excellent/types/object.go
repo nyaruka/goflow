@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -154,7 +155,13 @@ func (x *XObject) Count() int {
 // Get retrieves the named property
 func (x *XObject) Get(key string) (XValue, bool) {
 	key = strings.ToLower(key)
-	for p, v := range x.properties() {
+	props := x.properties()
+
+	// property names are usually lowercase already, so only scan if there isn't an exact match
+	if v, found := props[key]; found {
+		return v, true
+	}
+	for p, v := range props {
 		if strings.ToLower(p) == key {
 			return v, true
 		}
@@ -165,11 +172,8 @@ func (x *XObject) Get(key string) (XValue, bool) {
 
 // Properties returns the sorted property names of this object
 func (x *XObject) Properties() []string {
-	names := make([]string, 0, x.Count())
-	for name := range x.properties() {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.AppendSeq(make([]string, 0, x.Count()), maps.Keys(x.properties()))
+	slices.Sort(names)
 	return names
 }
 

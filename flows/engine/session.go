@@ -24,9 +24,8 @@ import (
 
 // used to spawn a new run or sub-flow in the event loop
 type pushedFlow struct {
-	flow      flows.Flow
-	parentRun flows.Run
-	terminal  bool
+	flow     flows.Flow
+	terminal bool
 }
 
 // a service request at which the session is suspended, the action waiting on its response, and the state of the sprint
@@ -103,7 +102,7 @@ func (s *session) setInput(input flows.Input) {
 func (s *session) BatchStart() bool { return s.batchStart }
 
 func (s *session) PushFlow(flow flows.Flow, parentRun flows.Run, terminal bool) {
-	s.pushedFlow = &pushedFlow{flow: flow, parentRun: parentRun, terminal: terminal}
+	s.pushedFlow = &pushedFlow{flow: flow, terminal: terminal}
 }
 
 func (s *session) Runs() []flows.Run { return s.runs }
@@ -207,7 +206,7 @@ func (s *session) Engine() flows.Engine { return s.engine }
 // Flow execution
 //------------------------------------------------------------------------------------------
 
-// Start initializes this session with the given trigger and runs the flow to the first wait
+// initializes this session with the given trigger and runs the flow to the first wait
 func (s *session) start(ctx context.Context, trigger flows.Trigger, flow flows.Flow) (flows.Sprint, error) {
 	sprint := newEmptySprint(true)
 
@@ -311,10 +310,7 @@ func (s *session) tryToResume(ctx context.Context, sprint *sprint, waitingRun *r
 	s.currentResume = resume
 	sprint.logFlow(waitingRun.Flow())
 
-	logEvent := func(e events.Event) {
-		e.SetStep(eventStep(step))
-		sprint.logEvent(e)
-	}
+	logEvent := sprint.stepLogger(step)
 
 	// resumes can set or clear input
 	input := resume.Input(s.assets)
@@ -328,8 +324,7 @@ func (s *session) tryToResume(ctx context.Context, sprint *sprint, waitingRun *r
 
 	switch resume.Type() {
 	case resumes.TypeWaitExpiration:
-		waitingRun.Exit(core.RunStatusExpired)
-		sprint.logEvent(events.NewRunEnded(waitingRun.UUID(), waitingRun.FlowReference(), core.RunStatusExpired))
+		exitRun(sprint, waitingRun, core.RunStatusExpired)
 	case resumes.TypeWaitTimeout:
 		isTimeout = true
 		fallthrough
@@ -355,14 +350,18 @@ func (s *session) fail(sprint *sprint, in *run, msg string) {
 	failRun(sprint, in, nil, msg)
 
 	// but also fail any other non-exited runs
-	for _, r := range s.runs {
-		if r.Status() == core.RunStatusActive || r.Status() == core.RunStatusWaiting {
-			r.Exit(core.RunStatusFailed)
-			sprint.logEvent(events.NewRunEnded(r.UUID(), r.FlowReference(), core.RunStatusFailed))
-		}
-	}
+	s.exitUnfinishedRuns(sprint, core.RunStatusFailed)
 
 	s.status = flows.SessionStatusFailed
+}
+
+// exits all runs which haven't yet exited
+func (s *session) exitUnfinishedRuns(sprint *sprint, status core.RunStatus) {
+	for _, r := range s.runs {
+		if r.Status() == core.RunStatusActive || r.Status() == core.RunStatusWaiting {
+			exitRun(sprint, r, status)
+		}
+	}
 }
 
 // Respond continues a session which is suspended at a service request, given the response to that request. This
@@ -421,10 +420,7 @@ func (s *session) Respond(ctx context.Context, uuid flows.ServiceRequestUUID, re
 
 	sprint.logFlow(r.Flow())
 
-	logEvent := func(e events.Event) {
-		e.SetStep(eventStep(step))
-		sprint.logEvent(e)
-	}
+	logEvent := sprint.stepLogger(step)
 
 	if err := caller.CompleteRequest(ctx, r, step, pending.request, response, logEvent); err != nil {
 		return nil, fmt.Errorf("error executing action[type=%s,uuid=%s]: %w", caller.Type(), caller.UUID(), err)
@@ -460,10 +456,7 @@ func (s *session) findResumeExit(ctx context.Context, sprint *sprint, run *run, 
 	if err != nil {
 		return nil, "", err
 	}
-	logEvent := func(e events.Event) {
-		e.SetStep(eventStep(step))
-		sprint.logEvent(e)
-	}
+	logEvent := sprint.stepLogger(step)
 
 	// see if this node can now pick a destination
 	return s.pickNodeExit(ctx, sprint, run, node, step, isTimeout, logEvent)
@@ -471,10 +464,9 @@ func (s *session) findResumeExit(ctx context.Context, sprint *sprint, run *run, 
 
 // the main flow execution loop
 func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, currentRun *run, node flows.Node, exit flows.Exit, operand string, step flows.Step, trigger flows.Trigger) (err error) {
-	var destination core.NodeUUID
-
 	for {
 		// start by picking a destination node...
+		var destination core.NodeUUID
 
 		// if a new flow has been pushed, find a destination there
 		if s.pushedFlow != nil {
@@ -482,21 +474,15 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 				// we've hit the run limit - usually a sign of a loop between flows
 				failRun(sprint, currentRun, step, fmt.Sprintf("Reached maximum number of runs per session (%d)", s.engine.Options().MaxRunsPerSession))
 				s.pushedFlow = nil
-				destination = ""
 			} else {
 				// if this is terminal, then we need to mark all other runs as completed so we don't try to resume them
 				if s.pushedFlow.terminal {
-					for _, run := range s.runs {
-						if run.Status() == core.RunStatusActive || run.Status() == core.RunStatusWaiting {
-							run.Exit(core.RunStatusCompleted)
-							sprint.logEvent(events.NewRunEnded(run.UUID(), run.FlowReference(), core.RunStatusCompleted))
-						}
-					}
+					s.exitUnfinishedRuns(sprint, core.RunStatusCompleted)
 				}
 
 				// create a new run for it
 				flow := s.pushedFlow.flow
-				currentRun = newRun(s, s.pushedFlow.flow, currentRun)
+				currentRun = newRun(s, flow, currentRun)
 				s.addRun(currentRun)
 				sprint.logEvent(events.NewRunStarted(currentRun.FlowReference(), currentRun.UUID(), parentRunUUID(currentRun), s.pushedFlow.terminal))
 				sprint.logFlow(flow)
@@ -504,11 +490,9 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 				// our destination is the first node in that flow... if such a node exists
 				if len(flow.Nodes()) > 0 {
 					destination = flow.Nodes()[0].UUID()
-				} else {
-					destination = ""
 				}
 
-				s.pushedFlow = nil // clear the trigger
+				s.pushedFlow = nil
 			}
 		} else if exit != nil {
 			// if we're at an exit, use its destination
@@ -524,15 +508,12 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 
 			// clear the exit and operand
 			exit, operand = nil, ""
-		} else {
-			destination = ""
 		}
 
 		// if we have no destination then we're done with the current run which may have completed, expired or errored
 		if destination == "" {
 			if currentRun.ExitedOn() == nil {
-				currentRun.Exit(core.RunStatusCompleted)
-				sprint.logEvent(events.NewRunEnded(currentRun.UUID(), currentRun.FlowReference(), core.RunStatusCompleted))
+				exitRun(sprint, currentRun, core.RunStatusCompleted)
 			}
 
 			parentRun := currentRun.parent
@@ -604,10 +585,7 @@ func (s *session) continueUntilWait(ctx context.Context, sprint *sprint, current
 // visits the given node, creating a step in our current run path
 func (s *session) visitNode(ctx context.Context, sprint *sprint, r *run, node flows.Node, trigger flows.Trigger) (flows.Step, flows.Exit, string, error) {
 	step := r.CreateStep(node)
-	logEvent := func(e events.Event) {
-		e.SetStep(eventStep(step))
-		sprint.logEvent(e)
-	}
+	logEvent := sprint.stepLogger(step)
 
 	// if this is a new run based on a trigger that provided input, record that on the run
 	if trigger != nil && s.input != nil {
@@ -754,9 +732,13 @@ func failRun(sp *sprint, r *run, step flows.Step, text string) {
 		sp.logEvent(evt)
 	}
 
-	r.Exit(core.RunStatusFailed)
+	exitRun(sp, r, core.RunStatusFailed)
+}
 
-	sp.logEvent(events.NewRunEnded(r.UUID(), r.FlowReference(), core.RunStatusFailed))
+// exits the given run and logs that it ended
+func exitRun(sp *sprint, r flows.Run, status core.RunStatus) {
+	r.Exit(status)
+	sp.logEvent(events.NewRunEnded(r.UUID(), r.FlowReference(), status))
 }
 
 //------------------------------------------------------------------------------------------
@@ -772,7 +754,6 @@ type sessionEnvelope struct {
 	CallUUID    core.CallUUID       `json:"call_uuid,omitempty" validate:"omitempty,uuid"`
 	Runs        []json.RawMessage   `json:"runs"`
 	Status      flows.SessionStatus `json:"status"              validate:"required"`
-	Wait        json.RawMessage     `json:"wait,omitempty"`
 	Input       json.RawMessage     `json:"input,omitempty"`
 	Sprints     int                 `json:"sprints"`
 	Pending     *pendingEnvelope    `json:"pending,omitempty"`
@@ -786,7 +767,7 @@ type pendingEnvelope struct {
 	Resume  json.RawMessage `json:"resume,omitempty"`
 }
 
-// ReadSession decodes a session from the passed in JSON
+// decodes a session from the passed in JSON
 func readSession(eng flows.Engine, sa flows.SessionAssets, data []byte, env envs.Environment, contact *core.Contact, call *core.Call, missing assets.MissingCallback) (flows.Session, error) {
 	e := &sessionEnvelope{}
 	var err error

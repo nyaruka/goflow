@@ -2,6 +2,8 @@ package definition
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/nyaruka/gocommon/i18n"
@@ -163,11 +165,7 @@ func (l localization) Validate() error {
 
 // Languages gets the list of languages included in this localization
 func (l localization) Languages() []i18n.Language {
-	languages := make([]i18n.Language, 0, len(l))
-	for lang := range l {
-		languages = append(languages, lang)
-	}
-	return languages
+	return slices.AppendSeq(make([]i18n.Language, 0, len(l)), maps.Keys(l))
 }
 
 // GetItemTranslation gets an item translation

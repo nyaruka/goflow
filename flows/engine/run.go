@@ -116,20 +116,9 @@ func (r *run) Parent() flows.RunSummary {
 
 func (r *run) Ancestors() []flows.Run {
 	ancestors := make([]flows.Run, 0)
-	if r.parent != nil {
-		pr := r.parent
+	for pr := r.parent; pr != nil; pr = pr.parent {
 		ancestors = append(ancestors, pr)
-
-		for {
-			if pr.parent != nil {
-				pr = pr.parent
-				ancestors = append(ancestors, pr)
-			} else {
-				break
-			}
-		}
 	}
-
 	return ancestors
 }
 
@@ -203,16 +192,15 @@ func (r *run) RootContext(env envs.Environment) map[string]types.XValue {
 	}
 
 	var child, parent *relatedRunContext
-	if r.session.findCurrentChild(r) != nil {
-		child = newRelatedRunContext(r.session.findCurrentChild(r))
+	if c := r.session.findCurrentChild(r); c != nil {
+		child = newRelatedRunContext(c)
 	}
 	if r.Parent() != nil {
 		parent = newRelatedRunContext(r.Parent())
 	}
 
-	_, n, _ := r.PathLocation()
-	if n != nil {
-		node = core.ContextFunc(env, r.nodeContext)
+	if _, n, _ := r.PathLocation(); n != nil {
+		node = core.ContextFunc(env, func(envs.Environment) map[string]types.XValue { return r.nodeContext(n) })
 	}
 
 	return map[string]types.XValue{
@@ -273,15 +261,14 @@ func (r *run) Context(env envs.Environment) map[string]types.XValue {
 	}
 }
 
-// returns the context representation of the current node
+// returns the context representation of the given node
 //
 //	uuid:text -> the UUID of the node
 //	categories:[]text -> the category names of the node
 //	visit_count:number -> the count of visits to the node in this run
 //
 // @context node
-func (r *run) nodeContext(env envs.Environment) map[string]types.XValue {
-	_, node, _ := r.PathLocation()
+func (r *run) nodeContext(node flows.Node) map[string]types.XValue {
 	visitCount := 0
 	for _, s := range r.path {
 		if s.NodeUUID() == node.UUID() {
@@ -304,7 +291,7 @@ func (r *run) nodeContext(env envs.Environment) map[string]types.XValue {
 	}
 }
 
-// EvaluateTemplate evaluates the given template in the context of this run
+// EvaluateTemplateValue evaluates the given template in the context of this run
 func (r *run) EvaluateTemplateValue(ctx context.Context, template string, log events.EventLogger) (types.XValue, bool) {
 	root := types.NewXObject(r.RootContext(r.session.MergedEnvironment()))
 
@@ -380,16 +367,12 @@ func (r *run) getLanguages() []i18n.Language {
 
 // GetText is a convenience version of GetTextArray for a single text values
 func (r *run) GetText(uuid uuids.UUID, key string, native string) (string, i18n.Language) {
-	textArray, lang := r.getText(uuid, key, []string{native}, nil)
+	textArray, lang := r.GetTextArray(uuid, key, []string{native}, nil)
 	return textArray[0], lang
 }
 
 // GetTextArray returns the localized value for the given flow definition value
 func (r *run) GetTextArray(uuid uuids.UUID, key string, native []string, languages []i18n.Language) ([]string, i18n.Language) {
-	return r.getText(uuid, key, native, languages)
-}
-
-func (r *run) getText(uuid uuids.UUID, key string, native []string, languages []i18n.Language) ([]string, i18n.Language) {
 	nativeLang := r.Flow().Language()
 
 	// if a preferred language list wasn't provided, default to the run preferred languages
@@ -398,16 +381,13 @@ func (r *run) getText(uuid uuids.UUID, key string, native []string, languages []
 	}
 
 	for _, lang := range languages {
-		if lang == r.Flow().Language() {
+		if lang == nativeLang {
 			return native, nativeLang
 		}
 
-		translated := r.Flow().Localization().GetItemTranslation(lang, uuid, key)
-		if len(translated) == 0 {
-			continue
+		if translated := r.Flow().Localization().GetItemTranslation(lang, uuid, key); len(translated) > 0 {
+			return translated, lang
 		}
-
-		return translated, lang
 	}
 
 	return native, nativeLang
@@ -439,8 +419,7 @@ type runEnvelope struct {
 	ExitedOn   *time.Time `json:"exited_on"`
 }
 
-// decodes a run from the passed in JSON. Parent run UUID is returned separately as the
-// run in question might be loaded yet from the session.
+// decodes a run from the passed in JSON
 func readRun(s *session, data []byte, missing assets.MissingCallback) (*run, error) {
 	e := &runEnvelope{}
 	var err error

@@ -57,13 +57,15 @@ func (a *SendEmail) Execute(ctx context.Context, run flows.Run, step flows.Step,
 	return executeServiceCaller(ctx, a, run, step, log)
 }
 
+var whitespaceRegex = regexp.MustCompile(`\s+`)
+
 // PrepareRequest returns the request to send the email, or nil if there's nothing to send
 func (a *SendEmail) PrepareRequest(ctx context.Context, run flows.Run, step flows.Step, log events.EventLogger) (flows.ServiceRequest, error) {
 	localizedSubject, _ := run.GetText(uuids.UUID(a.UUID()), "subject", a.Subject)
 	evaluatedSubject, _ := run.EvaluateTemplate(ctx, localizedSubject, log)
 
 	// make sure the subject is single line - replace '\t\n\r\f\v' to ' '
-	evaluatedSubject = regexp.MustCompile(`\s+`).ReplaceAllString(evaluatedSubject, " ")
+	evaluatedSubject = whitespaceRegex.ReplaceAllString(evaluatedSubject, " ")
 	evaluatedSubject = strings.TrimSpace(evaluatedSubject)
 
 	if evaluatedSubject == "" {

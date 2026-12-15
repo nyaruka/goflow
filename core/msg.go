@@ -208,11 +208,7 @@ func (q *QuickReply) UnmarshalText(text []byte) error {
 		q.Type = "text"
 	}
 
-	parts := strings.SplitN(s, "<extra>", 2)
-	q.Text = parts[0]
-	if len(parts) > 1 {
-		q.Extra = parts[1]
-	}
+	q.Text, q.Extra, _ = strings.Cut(s, "<extra>")
 	return nil
 }
 

@@ -1,19 +1,19 @@
 package excellent
 
 import (
-	"bufio"
+	"io"
 )
 
 const eof rune = rune(0)
 
 // provides functionality for reading and unreading from a buffered source
 type xinput struct {
-	base        *bufio.Reader
+	base        io.RuneReader
 	unreadRunes []rune
 	unreadCount int
 }
 
-func newInput(base *bufio.Reader) *xinput {
+func newInput(base io.RuneReader) *xinput {
 	return &xinput{
 		base:        base,
 		unreadRunes: make([]rune, 4),

@@ -1,8 +1,9 @@
 package engine
 
 import (
+	"maps"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -54,12 +55,7 @@ func (e *legacyExtra) ToXValue(env envs.Environment) types.XValue {
 
 func (e *legacyExtra) addResults(results flows.Results) {
 	// sort by created time
-	sortedResults := make([]*core.Result, 0)
-	for _, result := range results {
-		sortedResults = append(sortedResults, result)
-
-	}
-	sort.SliceStable(sortedResults, func(i, j int) bool { return sortedResults[i].CreatedOn.Before(sortedResults[j].CreatedOn) })
+	sortedResults := slices.SortedStableFunc(maps.Values(results), func(a, b *core.Result) int { return a.CreatedOn.Compare(b.CreatedOn) })
 
 	// add each result in order
 	for _, result := range sortedResults {

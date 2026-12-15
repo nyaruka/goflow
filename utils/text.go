@@ -25,16 +25,7 @@ func TokenizeString(str string) []string {
 
 // TokenizeStringByChars returns the words in the passed in string, split by the chars in the given string
 func TokenizeStringByChars(str string, chars string) []string {
-	runes := []rune(chars)
-	f := func(c rune) bool {
-		for _, r := range runes {
-			if c == r {
-				return true
-			}
-		}
-		return false
-	}
-	return strings.FieldsFunc(str, f)
+	return strings.FieldsFunc(str, func(c rune) bool { return strings.ContainsRune(chars, c) })
 }
 
 // TokenizeStringByUnicodeSeg tokenizes the given string using the Unicode Text Segmentation standard described at http://www.unicode.org/reports/tr29/

@@ -33,6 +33,9 @@ func (s *LocationAssets) FindLocations(env envs.Environment, name string, level 
 	return nil
 }
 
+var locationPunctuationRegex = regexp.MustCompile(`[\s\p{P}]+`)
+var locationWordRegex = regexp.MustCompile(`[\p{L}\d]+(-[\p{L}\d]+)*`)
+
 // FindLocationsFuzzy returns matching locations like FindLocations but attempts the following strategies
 // to find locations:
 //  1. Exact match
@@ -46,14 +49,13 @@ func (s *LocationAssets) FindLocationsFuzzy(env envs.Environment, text string, l
 	}
 
 	// try with punctuation removed
-	stripped := strings.TrimSpace(regexp.MustCompile(`[\s\p{P}]+`).ReplaceAllString(text, ""))
+	stripped := strings.TrimSpace(locationPunctuationRegex.ReplaceAllString(text, ""))
 	if locations := s.FindLocations(env, stripped, level, parent); len(locations) > 0 {
 		return locations
 	}
 
 	// try on each tokenized word
-	re := regexp.MustCompile(`[\p{L}\d]+(-[\p{L}\d]+)*`)
-	words := re.FindAllString(text, -1)
+	words := locationWordRegex.FindAllString(text, -1)
 	for _, word := range words {
 		if locations := s.FindLocations(env, word, level, parent); len(locations) > 0 {
 			return locations

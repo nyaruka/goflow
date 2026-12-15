@@ -65,9 +65,7 @@ func readWaitExpiration(sa flows.SessionAssets, data []byte, missing assets.Miss
 
 	r := &WaitExpiration{event: e.Event}
 
-	if err := r.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
-		return nil, err
-	}
+	r.unmarshal(&e.baseEnvelope)
 
 	return r, nil
 }
@@ -76,9 +74,7 @@ func readWaitExpiration(sa flows.SessionAssets, data []byte, missing assets.Miss
 func (r *WaitExpiration) MarshalJSON() ([]byte, error) {
 	e := &waitExpirationEnvelope{Event: r.event}
 
-	if err := r.marshal(&e.baseEnvelope); err != nil {
-		return nil, err
-	}
+	r.marshal(&e.baseEnvelope)
 
 	return jsonx.Marshal(e)
 }

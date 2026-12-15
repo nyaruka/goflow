@@ -116,7 +116,7 @@ func readFlowAction(sa flows.SessionAssets, data []byte, missing assets.MissingC
 		runSummary: e.RunSummary,
 	}
 
-	if err := t.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
+	if err := t.unmarshal(&e.baseEnvelope); err != nil {
 		return nil, err
 	}
 

@@ -338,7 +338,7 @@ func NewBoolCombination(op BoolOperator, children ...QueryNode) *BoolCombination
 	return &BoolCombination{op: op, children: children}
 }
 
-// Validate validates this node
+// validates this node
 func (b *BoolCombination) validate(env envs.Environment, resolver Resolver) error {
 	for _, child := range b.children {
 		if err := child.validate(env, resolver); err != nil {

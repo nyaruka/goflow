@@ -1,6 +1,8 @@
 package flows
 
 import (
+	"slices"
+
 	"github.com/go-playground/validator/v10"
 	"github.com/nyaruka/gocommon/uuids"
 	"github.com/nyaruka/goflow/utils"
@@ -34,12 +36,7 @@ const (
 
 // Allows returns whether this flow type allows the given item
 func (t FlowType) Allows(r FlowTypeRestricted) bool {
-	for _, allowedType := range r.AllowedFlowTypes() {
-		if t == allowedType {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(r.AllowedFlowTypes(), t)
 }
 
 // FlowTypeRestricted is a part of a flow which can be restricted to certain flow types

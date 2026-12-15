@@ -88,7 +88,7 @@ func readChat(sa flows.SessionAssets, data []byte, missing assets.MissingCallbac
 	}
 
 	t := &Chat{}
-	if err := t.unmarshal(sa, e, missing); err != nil {
+	if err := t.unmarshal(e); err != nil {
 		return nil, err
 	}
 

@@ -34,10 +34,8 @@ var contentTypeRegex = regexp.MustCompile(`^(image|audio|video|application|geo|u
 
 // ToParts splits an attachment string into content-type and URL
 func (a Attachment) ToParts() (string, string) {
-	offset := strings.Index(string(a), ":")
-	if offset >= 0 {
-		t, u := strings.ToLower(string(a[:offset])), string(a[offset+1:])
-		if contentTypeRegex.MatchString(t) {
+	if t, u, found := strings.Cut(string(a), ":"); found {
+		if t = strings.ToLower(t); contentTypeRegex.MatchString(t) {
 			return t, u
 		}
 	}

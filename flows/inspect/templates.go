@@ -2,7 +2,7 @@ package inspect
 
 import (
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/gocommon/i18n"
@@ -80,7 +80,7 @@ func TemplatePaths(t reflect.Type) []string {
 		}
 	})
 
-	sort.Strings(paths)
+	slices.Sort(paths)
 	return paths
 }
 

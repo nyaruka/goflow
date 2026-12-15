@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/gocommon/stringsx"
@@ -63,7 +63,7 @@ func (r Results) format() string {
 		lines = append(lines, fmt.Sprintf("%s: %s", v.Name, v.Value))
 	}
 
-	sort.Strings(lines)
+	slices.Sort(lines)
 	return strings.Join(lines, "\n")
 }
 

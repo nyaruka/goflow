@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/goflow/assets"
@@ -119,13 +120,12 @@ func (l *GroupList) Add(group *Group) bool {
 
 // Remove removes the given group from this group list
 func (l *GroupList) Remove(group *Group) bool {
-	for i := range l.groups {
-		if l.groups[i].UUID() == group.UUID() {
-			l.groups = append(l.groups[:i], l.groups[i+1:]...)
-			return true
-		}
+	i := slices.IndexFunc(l.groups, func(g *Group) bool { return g.UUID() == group.UUID() })
+	if i < 0 {
+		return false
 	}
-	return false
+	l.groups = slices.Delete(l.groups, i, i+1)
+	return true
 }
 
 // Clear clears this group list

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/gocommon/httpx"
@@ -62,12 +63,9 @@ func NewService(httpClient *http.Client, defaultHeaders map[string]string, block
 // "example.com." slip past a block on "example.com".
 func (s *service) isBlocked(u *url.URL) bool {
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	for _, domain := range s.blockedDomains {
-		if host == domain || strings.HasSuffix(host, "."+domain) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(s.blockedDomains, func(domain string) bool {
+		return host == domain || strings.HasSuffix(host, "."+domain)
+	})
 }
 
 func (s *service) Call(request *http.Request) (*httpx.Trace, error) {

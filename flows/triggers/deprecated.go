@@ -60,7 +60,7 @@ func readChannel(sa flows.SessionAssets, data []byte, missing assets.MissingCall
 		event: e.Event,
 	}
 
-	if err := t.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
+	if err := t.unmarshal(&e.baseEnvelope); err != nil {
 		return nil, err
 	}
 

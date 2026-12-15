@@ -132,7 +132,7 @@ func readMsg(sa flows.SessionAssets, data []byte, missing assets.MissingCallback
 
 	t := &Msg{match: e.Match}
 
-	if err := t.unmarshal(sa, &e.baseEnvelope, missing); err != nil {
+	if err := t.unmarshal(&e.baseEnvelope); err != nil {
 		return nil, err
 	}
 
