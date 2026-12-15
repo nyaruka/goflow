@@ -2374,5 +2374,69 @@
             }
         },
         "redact_urns": false
+    },
+    {
+        "description": "field with same key as attribute is not set",
+        "query": "fields.status = \"\"",
+        "elastic": {
+            "bool": {
+                "must_not": {
+                    "nested": {
+                        "path": "fields",
+                        "query": {
+                            "bool": {
+                                "must": [
+                                    {
+                                        "term": {
+                                            "fields.field": {
+                                                "value": "3b0f5f0e-7c1d-4b53-9d1a-6f2e8c4a9d10"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "exists": {
+                                            "field": "fields.text"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "redact_urns": false
+    },
+    {
+        "description": "scheme with same key as attribute is not set",
+        "query": "urns.status = \"\"",
+        "elastic": {
+            "bool": {
+                "must_not": {
+                    "nested": {
+                        "path": "urns",
+                        "query": {
+                            "bool": {
+                                "must": [
+                                    {
+                                        "term": {
+                                            "urns.scheme": {
+                                                "value": "status"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "exists": {
+                                            "field": "urns.path"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "redact_urns": false
     }
 ]
