@@ -89,15 +89,8 @@ func (c *Converter) fieldCondition(resolver contactql.Resolver, cond *contactql.
 	fieldType := field.Type()
 	fieldQuery := elastic.Term("fields.field", field.UUID())
 
-	// special cases for set/unset
-	if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && cond.Value() == "" {
-		query := elastic.Nested("fields", elastic.All(fieldQuery, elastic.Exists("fields."+string(fieldType))))
-
-		// if we are looking for unset, inverse our query
-		if cond.Operator() == contactql.OpEqual {
-			query = elastic.Not(query)
-		}
-		return query
+	if cond.IsSetCheck() {
+		return setCheck(cond, elastic.Nested("fields", elastic.All(fieldQuery, elastic.Exists("fields."+string(fieldType)))))
 	}
 
 	if fieldType == assets.FieldTypeText {
@@ -141,32 +134,11 @@ func (c *Converter) fieldCondition(resolver contactql.Resolver, cond *contactql.
 		return elastic.Nested("fields", elastic.All(fieldQuery, query))
 
 	} else if fieldType == assets.FieldTypeDatetime {
-		value, _ := cond.ValueAsDate(c.env)
-		start, end := dates.DayToUTCRange(value, value.Location())
-		var query elastic.Query
-
-		switch cond.Operator() {
-		case contactql.OpEqual:
-			query = elastic.Between("fields.datetime", start, end)
-		case contactql.OpNotEqual:
-			return elastic.Not(
-				elastic.Nested("fields",
-					elastic.All(fieldQuery, elastic.Between("fields.datetime", start, end)),
-				),
-			)
-		case contactql.OpGreaterThan:
-			query = elastic.GreaterThanOrEqual("fields.datetime", end)
-		case contactql.OpGreaterThanOrEqual:
-			query = elastic.GreaterThanOrEqual("fields.datetime", start)
-		case contactql.OpLessThan:
-			query = elastic.LessThan("fields.datetime", start)
-		case contactql.OpLessThanOrEqual:
-			query = elastic.LessThan("fields.datetime", end)
-		default:
-			panic(fmt.Sprintf("unsupported datetime field operator: %s", cond.Operator()))
+		query := elastic.Nested("fields", elastic.All(fieldQuery, c.dayQuery(cond, "fields.datetime")))
+		if cond.Operator() == contactql.OpNotEqual {
+			return elastic.Not(query)
 		}
-
-		return elastic.Nested("fields", elastic.All(fieldQuery, query))
+		return query
 
 	} else if fieldType == assets.FieldTypeState || fieldType == assets.FieldTypeDistrict || fieldType == assets.FieldTypeWard {
 		value := strings.ToLower(cond.Value())
@@ -193,17 +165,9 @@ func (c *Converter) attributeCondition(resolver contactql.Resolver, cond *contac
 	key := cond.PropertyKey()
 	value := strings.ToLower(cond.Value())
 
-	// special case for set/unset for name and language
-	if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" &&
-		(key == contactql.AttributeName || key == contactql.AttributeLanguage) {
-
-		query := elastic.All(elastic.Exists(key), elastic.Not(elastic.Term(fmt.Sprintf("%s.keyword", key), "")))
-
-		if cond.Operator() == contactql.OpEqual {
-			query = elastic.Not(query)
-		}
-
-		return query
+	// an empty name or language counts as not set
+	if cond.IsSetCheck() && (key == contactql.AttributeName || key == contactql.AttributeLanguage) {
+		return setCheck(cond, elastic.All(elastic.Exists(key), elastic.Not(elastic.Term(fmt.Sprintf("%s.keyword", key), ""))))
 	}
 
 	switch cond.PropertyKey() {
@@ -242,13 +206,8 @@ func (c *Converter) attributeCondition(resolver contactql.Resolver, cond *contac
 	case contactql.AttributeLanguage:
 		return textAttributeQuery(cond, "language", strings.ToLower)
 	case contactql.AttributeEmail:
-		// special case for set/unset
-		if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-			query := elastic.Exists("email")
-			if cond.Operator() == contactql.OpEqual {
-				query = elastic.Not(query)
-			}
-			return query
+		if cond.IsSetCheck() {
+			return setCheck(cond, elastic.Exists("email"))
 		}
 
 		switch cond.Operator() {
@@ -262,64 +221,17 @@ func (c *Converter) attributeCondition(resolver contactql.Resolver, cond *contac
 			panic(fmt.Sprintf("unsupported email attribute operator: %s", cond.Operator()))
 		}
 	case contactql.AttributeCreatedOn:
-		value, _ := cond.ValueAsDate(c.env)
-		start, end := dates.DayToUTCRange(value, value.Location())
-
-		switch cond.Operator() {
-		case contactql.OpEqual:
-			return elastic.Between("created_on", start, end)
-		case contactql.OpNotEqual:
-			return elastic.Not(elastic.Between("created_on", start, end))
-		case contactql.OpGreaterThan:
-			return elastic.GreaterThanOrEqual("created_on", end)
-		case contactql.OpGreaterThanOrEqual:
-			return elastic.GreaterThanOrEqual("created_on", start)
-		case contactql.OpLessThan:
-			return elastic.LessThan("created_on", start)
-		case contactql.OpLessThanOrEqual:
-			return elastic.LessThan("created_on", end)
-		default:
-			panic(fmt.Sprintf("unsupported created_on attribute operator: %s", cond.Operator()))
-		}
+		return c.dateAttributeQuery(cond, "created_on")
 	case contactql.AttributeLastSeenOn:
-		// special case for set/unset
-		if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-			query := elastic.Exists("last_seen_on")
-			if cond.Operator() == contactql.OpEqual {
-				query = elastic.Not(query)
-			}
-			return query
+		if cond.IsSetCheck() {
+			return setCheck(cond, elastic.Exists("last_seen_on"))
 		}
-
-		value, _ := cond.ValueAsDate(c.env)
-		start, end := dates.DayToUTCRange(value, value.Location())
-
-		switch cond.Operator() {
-		case contactql.OpEqual:
-			return elastic.Between("last_seen_on", start, end)
-		case contactql.OpNotEqual:
-			return elastic.Not(elastic.Between("last_seen_on", start, end))
-		case contactql.OpGreaterThan:
-			return elastic.GreaterThanOrEqual("last_seen_on", end)
-		case contactql.OpGreaterThanOrEqual:
-			return elastic.GreaterThanOrEqual("last_seen_on", start)
-		case contactql.OpLessThan:
-			return elastic.LessThan("last_seen_on", start)
-		case contactql.OpLessThanOrEqual:
-			return elastic.LessThan("last_seen_on", end)
-		default:
-			panic(fmt.Sprintf("unsupported last_seen_on attribute operator: %s", cond.Operator()))
-		}
+		return c.dateAttributeQuery(cond, "last_seen_on")
 	case contactql.AttributeURN:
 		value := strings.ToLower(cond.Value())
 
-		// special case for set/unset
-		if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-			query := elastic.Nested("urns", elastic.Exists("urns.path"))
-			if cond.Operator() == contactql.OpEqual {
-				query = elastic.Not(query)
-			}
-			return query
+		if cond.IsSetCheck() {
+			return setCheck(cond, elastic.Nested("urns", elastic.Exists("urns.path")))
 		}
 
 		switch cond.Operator() {
@@ -333,13 +245,8 @@ func (c *Converter) attributeCondition(resolver contactql.Resolver, cond *contac
 			panic(fmt.Sprintf("unsupported URN attribute operator: %s", cond.Operator()))
 		}
 	case contactql.AttributeGroup:
-		// special case for set/unset
-		if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-			query := elastic.Exists("group_ids")
-			if cond.Operator() == contactql.OpEqual {
-				query = elastic.Not(query)
-			}
-			return query
+		if cond.IsSetCheck() {
+			return setCheck(cond, elastic.Exists("group_ids"))
 		}
 
 		group := cond.ValueAsGroup(resolver)
@@ -358,13 +265,8 @@ func (c *Converter) attributeCondition(resolver contactql.Resolver, cond *contac
 			fieldName = "flow_history_ids"
 		}
 
-		// special case for set/unset
-		if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-			query := elastic.Exists(fieldName)
-			if cond.Operator() == contactql.OpEqual {
-				query = elastic.Not(query)
-			}
-			return query
+		if cond.IsSetCheck() {
+			return setCheck(cond, elastic.Exists(fieldName))
 		}
 
 		flow := cond.ValueAsFlow(resolver)
@@ -378,13 +280,8 @@ func (c *Converter) attributeCondition(resolver contactql.Resolver, cond *contac
 			panic(fmt.Sprintf("unsupported flow attribute operator: %s", cond.Operator()))
 		}
 	case contactql.AttributeTicket:
-		// special case for set/unset
-		if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-			query := elastic.Exists("ticket")
-			if cond.Operator() == contactql.OpEqual {
-				query = elastic.Not(query)
-			}
-			return query
+		if cond.IsSetCheck() {
+			return setCheck(cond, elastic.Exists("ticket"))
 		}
 
 		return textAttributeQuery(cond, "ticket", strings.ToLower)
@@ -397,13 +294,8 @@ func (c *Converter) schemeCondition(cond *contactql.Condition) elastic.Query {
 	key := cond.PropertyKey()
 	value := strings.ToLower(cond.Value())
 
-	// special case for set/unset
-	if (cond.Operator() == contactql.OpEqual || cond.Operator() == contactql.OpNotEqual) && value == "" {
-		query := elastic.Nested("urns", elastic.All(elastic.Term("urns.scheme", key), elastic.Exists("urns.path")))
-		if cond.Operator() == contactql.OpEqual {
-			query = elastic.Not(query)
-		}
-		return query
+	if cond.IsSetCheck() {
+		return setCheck(cond, elastic.Nested("urns", elastic.All(elastic.Term("urns.scheme", key), elastic.Exists("urns.path"))))
 	}
 
 	switch cond.Operator() {
@@ -428,6 +320,44 @@ func (c *Converter) docQuery(cond *contactql.Condition, value string) elastic.Qu
 	default:
 		panic(fmt.Sprintf("unsupported _id operator: %s", cond.Operator()))
 	}
+}
+
+func (c *Converter) dateAttributeQuery(cond *contactql.Condition, name string) elastic.Query {
+	query := c.dayQuery(cond, name)
+	if cond.Operator() == contactql.OpNotEqual {
+		return elastic.Not(query)
+	}
+	return query
+}
+
+// dayQuery compares a datetime property against the day the condition's value falls on. For != it returns the same
+// query as for =, since where the negation goes depends on how the caller nests it.
+func (c *Converter) dayQuery(cond *contactql.Condition, name string) elastic.Query {
+	value, _ := cond.ValueAsDate(c.env)
+	start, end := dates.DayToUTCRange(value, value.Location())
+
+	switch cond.Operator() {
+	case contactql.OpEqual, contactql.OpNotEqual:
+		return elastic.Between(name, start, end)
+	case contactql.OpGreaterThan:
+		return elastic.GreaterThanOrEqual(name, end)
+	case contactql.OpGreaterThanOrEqual:
+		return elastic.GreaterThanOrEqual(name, start)
+	case contactql.OpLessThan:
+		return elastic.LessThan(name, start)
+	case contactql.OpLessThanOrEqual:
+		return elastic.LessThan(name, end)
+	default:
+		panic(fmt.Sprintf("unsupported %s operator: %s", name, cond.Operator()))
+	}
+}
+
+// setCheck converts a condition testing whether a property is set, given the query matching contacts who have it set
+func setCheck(cond *contactql.Condition, isSet elastic.Query) elastic.Query {
+	if cond.Operator() == contactql.OpEqual {
+		return elastic.Not(isSet)
+	}
+	return isSet
 }
 
 func textAttributeQuery(c *contactql.Condition, name string, tx func(string) string) elastic.Query {

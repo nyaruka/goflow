@@ -139,6 +139,11 @@ func (c *Condition) Operator() Operator { return c.operator }
 // Value returns the value being compared against
 func (c *Condition) Value() string { return c.value }
 
+// IsSetCheck returns whether this condition tests if the property is set (`prop != ""`) or not set (`prop = ""`)
+func (c *Condition) IsSetCheck() bool {
+	return (c.operator == OpEqual || c.operator == OpNotEqual) && c.value == ""
+}
+
 // ValueAsNumber returns the value as a number if possible, or an error if not. Numbers have the same
 // format restrictions (no scientific notation) and range limits as numbers elsewhere in the engine -
 // an unbounded decimal can require huge allocations when compared or rendered in full notation.
@@ -219,7 +224,7 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 	}
 
 	// if existence check, disallow certain attributes
-	if (c.operator == OpEqual || c.operator == OpNotEqual) && c.value == "" {
+	if c.IsSetCheck() {
 		switch c.propKey {
 		case AttributeUUID, AttributeID, AttributeRef, AttributeStatus, AttributeCreatedOn, AttributeTickets:
 			return NewQueryError(ErrUnsupportedSetCheck, fmt.Sprintf("can't check whether '%s' is set or not set", c.propKey)).WithExtra("property", c.propKey).WithExtra("operator", string(c.operator))
