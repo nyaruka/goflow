@@ -2,6 +2,7 @@ package docs
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -238,10 +239,7 @@ func buildTemplateContext(items map[string][]*TaggedItem) (map[string]string, er
 			return nil, err
 		}
 
-		// add to the overall context
-		for k, v := range newContext {
-			context[k] = v
-		}
+		maps.Copy(context, newContext)
 	}
 
 	return context, nil

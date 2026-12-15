@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/gocommon/jsonx"
@@ -148,7 +148,7 @@ func createContextPathListFile(outputDir string, c *completion.Completion) error
 
 	nodeOutput := &strings.Builder{}
 	for _, n := range nodes {
-		nodeOutput.WriteString(fmt.Sprintf("%s -> %s\n", n.Path, n.Help))
+		fmt.Fprintf(nodeOutput, "%s -> %s\n", n.Path, n.Help)
 	}
 
 	listPath := path.Join(outputDir, "completion.txt")
@@ -161,7 +161,7 @@ func createURNsType(gettext func(string) string) completion.Type {
 		help := strings.ReplaceAll(gettext("{type} URN for the contact"), "{type}", s.Name)
 		properties = append(properties, completion.NewProperty(s.Prefix, help, "text"))
 	}
-	sort.SliceStable(properties, func(i, j int) bool { return properties[i].Key < properties[j].Key })
+	slices.SortStableFunc(properties, func(a, b *completion.Property) int { return strings.Compare(a.Key, b.Key) })
 
 	return completion.NewStaticType("urns", properties)
 }

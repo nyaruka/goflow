@@ -2,9 +2,11 @@ package po
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"io"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,10 +60,8 @@ func newHeaderFromEntry(e *Entry) *Header {
 		if line == "" {
 			continue
 		}
-		parts := strings.SplitN(line, ":", 2)
-		if len(parts) == 2 {
-			key := parts[0]
-			value := strings.TrimSpace(parts[1])
+		if key, value, found := strings.Cut(line, ":"); found {
+			value = strings.TrimSpace(value)
 			switch key {
 			case "POT-Creation-Date":
 				h.POTCreationDate, _ = time.Parse(datetimeformat, value)
@@ -88,12 +88,7 @@ func (h *Header) asEntry() *Entry {
 	fmt.Fprintf(b, "MIME-Version: %s\n", h.MIMEVersion)
 	fmt.Fprintf(b, "Content-Type: %s\n", h.ContentType)
 
-	customKeys := make([]string, 0, len(h.Custom))
-	for key := range h.Custom {
-		customKeys = append(customKeys, key)
-	}
-	sort.Strings(customKeys)
-	for _, key := range customKeys {
+	for _, key := range slices.Sorted(maps.Keys(h.Custom)) {
 		fmt.Fprintf(b, "%s: %s\n", key, h.Custom[key])
 	}
 
@@ -151,12 +146,7 @@ func ParseComment(s string) Comment {
 
 // HasFlag returns true if this comment contains the given flag
 func (c *Comment) HasFlag(flag string) bool {
-	for _, f := range c.Flags {
-		if f == flag {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.Flags, flag)
 }
 
 func (c *Comment) String() string {
@@ -234,14 +224,8 @@ func (p *PO) AddEntry(e *Entry) {
 
 // Sort sorts entries by ID and context
 func (p *PO) Sort() {
-	sort.SliceStable(p.Entries, func(i, j int) bool {
-		e1 := p.Entries[i]
-		e2 := p.Entries[j]
-		cmp := strings.Compare(e1.MsgID, e2.MsgID)
-		if cmp == 0 {
-			return strings.Compare(e1.MsgContext, e2.MsgContext) < 0
-		}
-		return cmp < 0
+	slices.SortStableFunc(p.Entries, func(a, b *Entry) int {
+		return cmp.Or(strings.Compare(a.MsgID, b.MsgID), strings.Compare(a.MsgContext, b.MsgContext))
 	})
 }
 
