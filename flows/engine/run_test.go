@@ -228,6 +228,21 @@ func TestRunContext(t *testing.T) {
 	assert.NoError(t, log.Error())
 	assert.Equal(t, `gender = "M\" OR"`, evaluated)
 
+	// templates without expressions evaluate to themselves, but are still trimmed as values and truncated as text
+	log = test.NewEventLog()
+	value, ok := run.EvaluateTemplateValue(t.Context(), `  "yes" {x} \ `, log.Log)
+	assert.True(t, ok)
+	assert.Equal(t, types.NewXText(`"yes" {x} \`), value)
+
+	evaluated, ok = run.EvaluateTemplateText(t.Context(), `  "M" OR  `, contactql.EscapeValue, false, log.Log)
+	assert.True(t, ok)
+	assert.Equal(t, `  "M" OR  `, evaluated)
+
+	evaluated, ok = run.EvaluateTemplate(t.Context(), strings.Repeat("x", 20_000), log.Log)
+	assert.True(t, ok)
+	assert.Len(t, evaluated, run.Session().Engine().Options().MaxTemplateChars)
+	assert.Empty(t, log.Events)
+
 	// an ordinary expression error is logged with the general expression code
 	log = test.NewEventLog()
 	run.EvaluateTemplate(t.Context(), `@(1 / 0)`, log.Log)

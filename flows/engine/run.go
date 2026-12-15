@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/nyaruka/gocommon/dates"
@@ -293,6 +294,11 @@ func (r *run) nodeContext(node flows.Node) map[string]types.XValue {
 
 // EvaluateTemplateValue evaluates the given template in the context of this run
 func (r *run) EvaluateTemplateValue(ctx context.Context, template string, log events.EventLogger) (types.XValue, bool) {
+	// most templates are plain text, e.g. router case arguments, and those don't need a context to evaluate against
+	if !excellent.MightHaveExpressions(template) {
+		return types.NewXText(strings.TrimSpace(template)), true
+	}
+
 	root := types.NewXObject(r.RootContext(r.session.MergedEnvironment()))
 
 	value, warnings, err := r.session.Engine().Evaluator().TemplateValue(ctx, r.session.MergedEnvironment(), root, template)
@@ -308,20 +314,29 @@ func (r *run) EvaluateTemplateValue(ctx context.Context, template string, log ev
 
 // EvaluateTemplateText evaluates the given template as text in the context of this run
 func (r *run) EvaluateTemplateText(ctx context.Context, template string, escaping excellent.Escaping, truncate bool, log events.EventLogger) (string, bool) {
-	root := types.NewXObject(r.RootContext(r.session.MergedEnvironment()))
+	value, ok := template, true
 
-	value, warnings, err := r.session.Engine().Evaluator().Template(ctx, r.session.MergedEnvironment(), root, template, escaping)
-	if err != nil {
-		r.errorToEvents(err, log)
+	// as above, plain text is its own value - and escaping only applies to what expressions evaluate to
+	if excellent.MightHaveExpressions(template) {
+		root := types.NewXObject(r.RootContext(r.session.MergedEnvironment()))
+
+		var warnings []string
+		var err error
+		value, warnings, err = r.session.Engine().Evaluator().Template(ctx, r.session.MergedEnvironment(), root, template, escaping)
+		if err != nil {
+			r.errorToEvents(err, log)
+		}
+		for _, w := range warnings {
+			// currently the only warnings the evaluator produces are deprecated context usages
+			log(events.NewWarning(w, events.WarningCodeDeprecatedContext))
+		}
+		ok = err == nil
 	}
-	for _, w := range warnings {
-		// currently the only warnings the evaluator produces are deprecated context usages
-		log(events.NewWarning(w, events.WarningCodeDeprecatedContext))
-	}
+
 	if truncate {
 		value = stringsx.TruncateEllipsis(value, r.Session().Engine().Options().MaxTemplateChars)
 	}
-	return value, err == nil
+	return value, ok
 }
 
 func (r *run) errorToEvents(err error, log events.EventLogger) {

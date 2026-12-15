@@ -120,6 +120,19 @@ func BenchmarkEvaluateTemplate(b *testing.B) {
 	}
 }
 
+func BenchmarkEvaluateTemplateValueLiteral(b *testing.B) {
+	session, _, err := test.CreateTestSession("http://localhost", envs.RedactionPolicyNone)
+	require.NoError(b, err)
+
+	run := session.Runs()[0]
+	logEvent := func(e events.Event) {}
+
+	b.ReportAllocs()
+	for b.Loop() {
+		run.EvaluateTemplateValue(b.Context(), "yes", logEvent)
+	}
+}
+
 func TestReadWithMissingAssets(t *testing.T) {
 	// create standard test session and marshal to JSON
 	session, _, err := test.CreateTestSession("", envs.RedactionPolicyNone)

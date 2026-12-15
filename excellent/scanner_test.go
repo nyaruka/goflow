@@ -100,3 +100,70 @@ func TestScannerWithoutUnescaping(t *testing.T) {
 		assert.Equal(t, test.tokens, tokens, "scan failed for input %s", test.input)
 	}
 }
+
+func TestMightHaveExpressions(t *testing.T) {
+	tests := []struct {
+		template string
+		expected bool
+	}{
+		{"", false},
+		{"hi there", false},
+		{"  yes  ", false},
+		{`C:\dir\file { } \{ }} \`, false},
+		{"bob@gmail", true}, // only a scan with the context's top levels can tell it's not an identifier
+		{"@@", true},
+		{"@contact", true},
+		{"hi @(1 + 2)", true},
+		{"{{1 + 2}}", true},
+		{`\{{x}}`, true},
+		{"{{", true},
+		{"a\x00b", true},
+		{"a\xffb", true},
+	}
+	for _, test := range tests {
+		assert.Equal(t, test.expected, excellent.MightHaveExpressions(test.template), "mismatch for %q", test.template)
+
+		if !test.expected {
+			assertScansAsItself(t, test.template)
+		}
+	}
+
+	for _, src := range templateTestCases {
+		if !excellent.MightHaveExpressions(src) {
+			assertScansAsItself(t, src)
+		}
+	}
+}
+
+func FuzzMightHaveExpressions(f *testing.F) {
+	for _, src := range templateTestCases {
+		f.Add(src)
+	}
+
+	f.Fuzz(func(t *testing.T, src string) {
+		if !excellent.MightHaveExpressions(src) {
+			assertScansAsItself(t, src)
+		}
+	})
+}
+
+// asserts the guarantee that the scanner gives back the template unchanged, whatever its settings
+func assertScansAsItself(t *testing.T, template string) {
+	t.Helper()
+
+	for _, braces := range []bool{true, false} {
+		for _, unescape := range []bool{true, false} {
+			scanner := excellent.NewXScanner(strings.NewReader(template), nil)
+			scanner.SetBraces(braces)
+			scanner.SetUnescapeBody(unescape)
+
+			var scanned strings.Builder
+			for tokenType, value := scanner.Scan(); tokenType != excellent.EOF; tokenType, value = scanner.Scan() {
+				assert.Equal(t, excellent.BODY, tokenType, "unexpected token type for %q", template)
+				scanned.WriteString(value)
+			}
+
+			assert.Equal(t, template, scanned.String(), "scan changed %q (braces=%v, unescape=%v)", template, braces, unescape)
+		}
+	}
+}

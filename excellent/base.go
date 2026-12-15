@@ -172,6 +172,10 @@ func VisitTemplate(template string, allowedTopLevels []string, unescapeBody bool
 
 // HasExpressions returns whether the given template contains any expressions or identifiers
 func HasExpressions(template string, allowedTopLevels []string) bool {
+	if !MightHaveExpressions(template) {
+		return false
+	}
+
 	found := false
 	VisitTemplate(template, allowedTopLevels, false, func(tokenType XTokenType, token string) error {
 		switch tokenType {
