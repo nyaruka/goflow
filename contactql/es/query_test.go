@@ -46,6 +46,7 @@ func newMockResolver() contactql.Resolver {
 			static.NewField("67663ad1-3abc-42dd-a162-09df2dea66ec", "state", "State", assets.FieldTypeState),
 			static.NewField("54c72635-d747-4e45-883c-099d57dd998e", "district", "District", assets.FieldTypeDistrict),
 			static.NewField("fde8f740-c337-421b-8abb-83b954897c80", "ward", "Ward", assets.FieldTypeWard),
+			static.NewField("3b0f5f0e-7c1d-4b53-9d1a-6f2e8c4a9d10", "status", "Status", assets.FieldTypeText), // conflicts with status attribute
 		},
 		[]assets.Flow{
 			static.NewFlow("c261165a-f5b0-40ba-b916-76fb49667a4f", "Registration", []byte(`{}`)),

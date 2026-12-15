@@ -169,7 +169,7 @@ func (c *Condition) ValueAsFlow(resolver Resolver) assets.Flow {
 func (c *Condition) resolveValueType(resolver Resolver) assets.FieldType {
 	switch c.propType {
 	case PropertyTypeAttribute:
-		return attributes[c.propKey]
+		return attributes[c.propKey].valueType
 	case PropertyTypeURN:
 		return assets.FieldTypeText
 	case PropertyTypeField:
@@ -198,17 +198,20 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 		return NewQueryError(ErrUnknownProperty, fmt.Sprintf("can't resolve '%s' to attribute, scheme or field", c.propKey)).WithExtra("property", c.propKey)
 	}
 
+	// rules of a fixed attribute only apply to conditions on that attribute, not on a scheme or field with the same key
+	isAttribute := c.propType == PropertyTypeAttribute
+
 	switch c.operator {
 	case OpContains:
-		if c.propKey == AttributeName {
+		if isAttribute && c.propKey == AttributeName {
 			if len(tokenizeNameValue(c.value)) == 0 {
 				return NewQueryError(ErrInvalidPartialName, fmt.Sprintf("contains operator on name requires token of minimum length %d", minNameTokenContainsLength)).WithExtra("min_token_length", strconv.Itoa(minNameTokenContainsLength))
 			}
-		} else if c.propKey == AttributeURN || c.propType == PropertyTypeURN {
+		} else if (isAttribute && c.propKey == AttributeURN) || c.propType == PropertyTypeURN {
 			if len(c.value) < minURNContainsLength {
 				return NewQueryError(ErrInvalidPartialURN, fmt.Sprintf("contains operator on URN requires value of minimum length %d", minURNContainsLength)).WithExtra("min_value_length", strconv.Itoa(minURNContainsLength))
 			}
-		} else if c.propKey == AttributeEmail {
+		} else if isAttribute && c.propKey == AttributeEmail {
 			if len(c.value) < minURNContainsLength {
 				return NewQueryError(ErrInvalidPartialEmail, fmt.Sprintf("contains operator on email requires value of minimum length %d", minURNContainsLength)).WithExtra("min_value_length", strconv.Itoa(minURNContainsLength))
 			}
@@ -223,10 +226,8 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 		}
 	}
 
-	// if existence check, disallow certain attributes
 	if c.IsSetCheck() {
-		switch c.propKey {
-		case AttributeUUID, AttributeID, AttributeRef, AttributeStatus, AttributeCreatedOn, AttributeTickets:
+		if isAttribute && attributes[c.propKey].noSetCheck {
 			return NewQueryError(ErrUnsupportedSetCheck, fmt.Sprintf("can't check whether '%s' is set or not set", c.propKey)).WithExtra("property", c.propKey).WithExtra("operator", string(c.operator))
 		}
 	} else {
@@ -244,7 +245,7 @@ func (c *Condition) validate(env envs.Environment, resolver Resolver) error {
 		}
 
 		// for some text attributes, do some additional validation
-		if c.propType == PropertyTypeAttribute {
+		if isAttribute {
 			if c.propKey == AttributeGroup && resolver != nil {
 				group := c.ValueAsGroup(resolver)
 				if group == nil {

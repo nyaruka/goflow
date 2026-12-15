@@ -23,28 +23,35 @@ const (
 	AttributeLastSeenOn = "last_seen_on"
 )
 
-var attributes = map[string]assets.FieldType{
-	AttributeUUID:       assets.FieldTypeText,
-	AttributeID:         assets.FieldTypeText,
-	AttributeRef:        assets.FieldTypeText,
-	AttributeName:       assets.FieldTypeText,
-	AttributeStatus:     assets.FieldTypeText,
-	AttributeLanguage:   assets.FieldTypeText,
-	AttributeEmail:      assets.FieldTypeText,
-	AttributeURN:        assets.FieldTypeText,
-	AttributeGroup:      assets.FieldTypeText,
-	AttributeFlow:       assets.FieldTypeText,
-	AttributeHistory:    assets.FieldTypeText,
-	AttributeTicket:     assets.FieldTypeText,
-	AttributeTickets:    assets.FieldTypeNumber,
-	AttributeCreatedOn:  assets.FieldTypeDatetime,
-	AttributeLastSeenOn: assets.FieldTypeDatetime,
+// the rules for a fixed attribute which don't depend on the value of a condition on it
+type attribute struct {
+	valueType  assets.FieldType
+	noSetCheck bool // can't be checked for being set or not set
+	noGroups   bool // can't be used in a query based group
+}
+
+var attributes = map[string]attribute{
+	AttributeUUID:       {valueType: assets.FieldTypeText, noSetCheck: true},
+	AttributeID:         {valueType: assets.FieldTypeText, noSetCheck: true, noGroups: true},
+	AttributeRef:        {valueType: assets.FieldTypeText, noSetCheck: true, noGroups: true},
+	AttributeName:       {valueType: assets.FieldTypeText},
+	AttributeStatus:     {valueType: assets.FieldTypeText, noSetCheck: true, noGroups: true},
+	AttributeLanguage:   {valueType: assets.FieldTypeText},
+	AttributeEmail:      {valueType: assets.FieldTypeText},
+	AttributeURN:        {valueType: assets.FieldTypeText},
+	AttributeGroup:      {valueType: assets.FieldTypeText, noGroups: true},
+	AttributeFlow:       {valueType: assets.FieldTypeText, noGroups: true},
+	AttributeHistory:    {valueType: assets.FieldTypeText, noGroups: true},
+	AttributeTicket:     {valueType: assets.FieldTypeText},
+	AttributeTickets:    {valueType: assets.FieldTypeNumber, noSetCheck: true},
+	AttributeCreatedOn:  {valueType: assets.FieldTypeDatetime, noSetCheck: true},
+	AttributeLastSeenOn: {valueType: assets.FieldTypeDatetime},
 }
 
 // AttributeType returns the value type of the given fixed attribute, or false if it's not a fixed attribute
 func AttributeType(key string) (assets.FieldType, bool) {
-	t, ok := attributes[key]
-	return t, ok
+	a, ok := attributes[key]
+	return a.valueType, ok
 }
 
 // Resolver provides functions for resolving assets referenced in queries
