@@ -2,6 +2,7 @@ package assets
 
 // Source is a source of assets
 type Source interface {
+	Agents() ([]Agent, error)
 	Campaigns() ([]Campaign, error)
 	Channels() ([]Channel, error)
 	Fields() ([]Field, error)

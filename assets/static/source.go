@@ -14,6 +14,7 @@ import (
 // StaticSource is an asset source which loads assets from a static JSON file
 type StaticSource struct {
 	s struct {
+		Agents    []*Agent                  `json:"agents" validate:"omitempty,dive"`
 		Campaigns []*Campaign               `json:"campaigns" validate:"omitempty,dive"`
 		Channels  []*Channel                `json:"channels" validate:"omitempty,dive"`
 		Fields    []*Field                  `json:"fields" validate:"omitempty,dive"`
@@ -51,6 +52,15 @@ func LoadSource(path string) (*StaticSource, error) {
 		return nil, fmt.Errorf("error reading file '%s': %w", path, err)
 	}
 	return NewSource(data)
+}
+
+// Agents returns all agent assets
+func (s *StaticSource) Agents() ([]assets.Agent, error) {
+	set := make([]assets.Agent, len(s.s.Agents))
+	for i := range s.s.Agents {
+		set[i] = s.s.Agents[i]
+	}
+	return set, nil
 }
 
 // Campaigns returns all campaign assets

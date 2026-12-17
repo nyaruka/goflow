@@ -148,7 +148,7 @@ func TestSessionAssetsWithSourceErrors(t *testing.T) {
 	_, err = sa.Flows().FindByName("Catch All")
 	assert.EqualError(t, err, "unable to load flow assets")
 
-	for _, errType := range []string{"channels", "fields", "globals", "groups", "labels", "locations", "models", "resthooks", "templates", "users"} {
+	for _, errType := range []string{"agents", "channels", "fields", "globals", "groups", "labels", "locations", "models", "resthooks", "templates", "users"} {
 		source.currentErrType = errType
 		_, err = engine.NewSessionAssets(env, source, nil)
 		assert.EqualError(t, err, fmt.Sprintf("unable to load %s assets", errType), "error mismatch for type %s", errType)
@@ -165,6 +165,10 @@ func (s *testSource) err(t string) error {
 		return fmt.Errorf("unable to load %s assets", t)
 	}
 	return nil
+}
+
+func (s *testSource) Agents() ([]assets.Agent, error) {
+	return nil, s.err("agents")
 }
 
 func (s *testSource) Campaigns() ([]assets.Campaign, error) {

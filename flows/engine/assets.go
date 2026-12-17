@@ -15,6 +15,7 @@ import (
 type sessionAssets struct {
 	source assets.Source
 
+	agents    *core.AgentAssets
 	campaigns *core.CampaignAssets
 	channels  *core.ChannelAssets
 	fields    *core.FieldAssets
@@ -34,6 +35,10 @@ var _ flows.SessionAssets = (*sessionAssets)(nil)
 
 // NewSessionAssets creates a new session assets instance with the provided base URLs
 func NewSessionAssets(env envs.Environment, source assets.Source, migrationConfig *migrations.Config) (flows.SessionAssets, error) {
+	agents, err := source.Agents()
+	if err != nil {
+		return nil, err
+	}
 	campaigns, err := source.Campaigns()
 	if err != nil {
 		return nil, err
@@ -101,6 +106,7 @@ func NewSessionAssets(env envs.Environment, source assets.Source, migrationConfi
 
 	return &sessionAssets{
 		source:    source,
+		agents:    core.NewAgentAssets(agents),
 		campaigns: core.NewCampaignAssets(campaigns),
 		channels:  core.NewChannelAssets(channels),
 		fields:    fieldAssets,
@@ -118,6 +124,7 @@ func NewSessionAssets(env envs.Environment, source assets.Source, migrationConfi
 }
 
 func (s *sessionAssets) Source() assets.Source           { return s.source }
+func (s *sessionAssets) Agents() *core.AgentAssets       { return s.agents }
 func (s *sessionAssets) Campaigns() *core.CampaignAssets { return s.campaigns }
 func (s *sessionAssets) Channels() *core.ChannelAssets   { return s.channels }
 func (s *sessionAssets) Fields() *core.FieldAssets       { return s.fields }

@@ -8,6 +8,13 @@ import (
 )
 
 var assetsJSON = `{
+    "agents": [
+        {
+            "uuid": "e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d",
+            "name": "Support Bot",
+            "model": {"uuid": "ae823e89-b0cc-40eb-a711-b8700fe34882", "name": "GPT-4"}
+        }
+    ],
     "campaigns": [
         {
             "uuid": "58e9b092-fe42-4173-876c-ff45a14a24fe",
@@ -83,6 +90,11 @@ func TestSource(t *testing.T) {
 
 	src, err = static.NewSource([]byte(assetsJSON))
 	assert.NoError(t, err)
+
+	agents, err := src.Agents()
+	assert.NoError(t, err)
+	assert.Len(t, agents, 1)
+	assert.Equal(t, "GPT-4", agents[0].Model().Name)
 
 	campaigns, err := src.Campaigns()
 	assert.NoError(t, err)
