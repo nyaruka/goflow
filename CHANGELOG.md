@@ -1,3 +1,7 @@
+## v0.309.1 (2026-12-17)
+ * Limit the permissions of workflow tokens
+ * Update dependencies
+
 ## v0.309.0 (2026-12-15)
  * Skip building the expression context for templates without expressions
  * Declare contact query attribute flags in one table
