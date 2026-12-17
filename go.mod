@@ -8,7 +8,7 @@ require (
 	github.com/blevesearch/segment v0.9.1
 	github.com/buger/jsonparser v1.7.0
 	github.com/go-playground/validator/v10 v10.30.6
-	github.com/nyaruka/gocommon v1.102.1
+	github.com/nyaruka/gocommon v1.102.2
 	github.com/sergi/go-diff v1.4.5
 	github.com/shopspring/decimal v1.6.0
 	github.com/stretchr/testify v1.12.1
