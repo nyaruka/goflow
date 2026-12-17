@@ -28,7 +28,7 @@ require (
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/nyaruka/null/v3 v3.1.0 // indirect
-	github.com/nyaruka/phonenumbers/v2 v2.1.1 // indirect
+	github.com/nyaruka/phonenumbers/v2 v2.1.2 // indirect
 	github.com/wneessen/go-mail v0.8.2 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
