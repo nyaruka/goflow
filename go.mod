@@ -8,7 +8,7 @@ require (
 	github.com/blevesearch/segment v0.9.1
 	github.com/buger/jsonparser v1.7.0
 	github.com/go-playground/validator/v10 v10.30.6
-	github.com/nyaruka/gocommon v1.102.1
+	github.com/nyaruka/gocommon v1.102.2
 	github.com/sergi/go-diff v1.4.5
 	github.com/shopspring/decimal v1.6.0
 	github.com/stretchr/testify v1.12.1
@@ -28,7 +28,7 @@ require (
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/nyaruka/null/v3 v3.1.0 // indirect
-	github.com/nyaruka/phonenumbers/v2 v2.1.1 // indirect
+	github.com/nyaruka/phonenumbers/v2 v2.1.2 // indirect
 	github.com/wneessen/go-mail v0.8.2 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
