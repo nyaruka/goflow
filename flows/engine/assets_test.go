@@ -13,6 +13,13 @@ import (
 )
 
 var assetsJSON = `{
+    "agents": [
+        {
+            "uuid": "e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d",
+            "name": "Support Bot",
+            "model": {"uuid": "ae823e89-b0cc-40eb-a711-b8700fe34882", "name": "GPT-4"}
+        }
+    ],
     "campaigns": [
         {
             "uuid": "58e9b092-fe42-4173-876c-ff45a14a24fe",
@@ -98,7 +105,14 @@ func TestSessionAssets(t *testing.T) {
 	assert.Equal(t, assets.ModelUUID("ae823e89-b0cc-40eb-a711-b8700fe34882"), model.UUID())
 	assert.Equal(t, "GPT-4", model.Name())
 
-	assert.Nil(t, sa.Labels().Get("xyz"))
+	agent := sa.Agents().Get("e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d")
+	assert.Equal(t, assets.AgentUUID("e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d"), agent.UUID())
+	assert.Equal(t, "Support Bot", agent.Name())
+	assert.Equal(t, assets.ModelUUID("ae823e89-b0cc-40eb-a711-b8700fe34882"), agent.Model().UUID)
+	assert.Equal(t, assets.NewAgentReference("e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d", "Support Bot"), agent.Reference())
+	assert.Equal(t, agent.Agent, agent.Asset())
+
+	assert.Nil(t, sa.Agents().Get("xyz"))
 
 	group := sa.Groups().Get("2aad21f6-30b7-42c5-bd7f-1b720c154817")
 	assert.Equal(t, assets.GroupUUID("2aad21f6-30b7-42c5-bd7f-1b720c154817"), group.UUID())
