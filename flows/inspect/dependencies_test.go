@@ -37,6 +37,7 @@ func TestDependencies(t *testing.T) {
 	node2 := definition.NewNode("7c959933-4c30-4277-9810-adc95a459bd0", nil, router2, nil)
 
 	refs := []flows.ExtractedReference{
+		flows.NewExtractedReference(node1, action1, nil, i18n.NilLanguage, assets.NewAgentReference("1b1cd8a2-4ce3-4e3c-a4cd-6e1bfa2d2d2b", "Support Bot")),
 		flows.NewExtractedReference(node1, action1, nil, i18n.NilLanguage, assets.NewChannelReference("8286545d-d1a1-4eff-a3ad-a11ddf4bb20a", "Android")),
 		flows.NewExtractedReference(node1, action1, nil, i18n.NilLanguage, core.NewContactReference("0b099519-0889-4c74-b744-9122272f346a", "Bob")),
 		flows.NewExtractedReference(node1, action1, nil, i18n.NilLanguage, assets.NewFieldReference("gender", "Gender")),
@@ -68,6 +69,12 @@ func TestDependencies(t *testing.T) {
 	deps := inspect.NewDependencies(refs, sa)
 	depsJSON := jsonx.MustMarshal(deps)
 	test.AssertEqualJSON(t, []byte(`[
+		{
+			"missing": true,
+			"name": "Support Bot",
+			"type": "agent",
+			"uuid": "1b1cd8a2-4ce3-4e3c-a4cd-6e1bfa2d2d2b"
+		},
 		{
 			"missing": true,
 			"name": "Android",

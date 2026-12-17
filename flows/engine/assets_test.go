@@ -13,6 +13,13 @@ import (
 )
 
 var assetsJSON = `{
+    "agents": [
+        {
+            "uuid": "e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d",
+            "name": "Support Bot",
+            "model": {"uuid": "ae823e89-b0cc-40eb-a711-b8700fe34882", "name": "GPT-4"}
+        }
+    ],
     "campaigns": [
         {
             "uuid": "58e9b092-fe42-4173-876c-ff45a14a24fe",
@@ -98,7 +105,14 @@ func TestSessionAssets(t *testing.T) {
 	assert.Equal(t, assets.ModelUUID("ae823e89-b0cc-40eb-a711-b8700fe34882"), model.UUID())
 	assert.Equal(t, "GPT-4", model.Name())
 
-	assert.Nil(t, sa.Labels().Get("xyz"))
+	agent := sa.Agents().Get("e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d")
+	assert.Equal(t, assets.AgentUUID("e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d"), agent.UUID())
+	assert.Equal(t, "Support Bot", agent.Name())
+	assert.Equal(t, assets.ModelUUID("ae823e89-b0cc-40eb-a711-b8700fe34882"), agent.Model().UUID)
+	assert.Equal(t, assets.NewAgentReference("e5a6a9d4-4a1b-4e2f-9d6c-3f8e7b6a5c4d", "Support Bot"), agent.Reference())
+	assert.Equal(t, agent.Agent, agent.Asset())
+
+	assert.Nil(t, sa.Agents().Get("xyz"))
 
 	group := sa.Groups().Get("2aad21f6-30b7-42c5-bd7f-1b720c154817")
 	assert.Equal(t, assets.GroupUUID("2aad21f6-30b7-42c5-bd7f-1b720c154817"), group.UUID())
@@ -148,7 +162,7 @@ func TestSessionAssetsWithSourceErrors(t *testing.T) {
 	_, err = sa.Flows().FindByName("Catch All")
 	assert.EqualError(t, err, "unable to load flow assets")
 
-	for _, errType := range []string{"channels", "fields", "globals", "groups", "labels", "locations", "models", "resthooks", "templates", "users"} {
+	for _, errType := range []string{"agents", "channels", "fields", "globals", "groups", "labels", "locations", "models", "resthooks", "templates", "users"} {
 		source.currentErrType = errType
 		_, err = engine.NewSessionAssets(env, source, nil)
 		assert.EqualError(t, err, fmt.Sprintf("unable to load %s assets", errType), "error mismatch for type %s", errType)
@@ -165,6 +179,10 @@ func (s *testSource) err(t string) error {
 		return fmt.Errorf("unable to load %s assets", t)
 	}
 	return nil
+}
+
+func (s *testSource) Agents() ([]assets.Agent, error) {
+	return nil, s.err("agents")
 }
 
 func (s *testSource) Campaigns() ([]assets.Campaign, error) {
