@@ -1,3 +1,7 @@
+## v0.310.0 (2026-12-17)
+ * Add agent asset type
+ * Update dependencies
+
 ## v0.309.1 (2026-12-17)
  * Limit the permissions of workflow tokens
  * Update dependencies
