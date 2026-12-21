@@ -836,7 +836,9 @@ func readSession(eng flows.Engine, sa flows.SessionAssets, data []byte, env envs
 		}
 
 		// sessions written before suspended was a status of its own stayed active
-		s.status = flows.SessionStatusSuspended
+		if s.status == flows.SessionStatusActive {
+			s.status = flows.SessionStatusSuspended
+		}
 	}
 
 	return s, nil
