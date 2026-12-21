@@ -1,3 +1,6 @@
+## v0.310.1 (2026-12-21)
+ * Give sessions suspended at a service request a status of their own
+
 ## v0.310.0 (2026-12-17)
  * Add agent asset type
  * Update dependencies
