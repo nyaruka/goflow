@@ -389,6 +389,7 @@ func (s *session) Respond(ctx context.Context, uuid flows.ServiceRequestUUID, re
 	}
 
 	s.pending = nil
+	s.status = flows.SessionStatusActive
 	s.batchStart = sprint.isInitial && s.trigger.Batch()
 
 	step, node, err := r.PathLocation()
@@ -649,6 +650,7 @@ func (s *session) suspendAtRequest(ctx context.Context, sprint *sprint, r *run, 
 		return err
 	}
 
+	s.status = flows.SessionStatusSuspended
 	s.pending = &pendingRequest{
 		UUID:       flows.ServiceRequestUUID(uuids.NewV7()),
 		RunUUID:    r.UUID(),
@@ -831,6 +833,11 @@ func readSession(eng flows.Engine, sa flows.SessionAssets, data []byte, env envs
 			if s.currentResume, err = resumes.Read(s.Assets(), e.Pending.Resume, missing); err != nil {
 				return nil, fmt.Errorf("unable to read resume: %w", err)
 			}
+		}
+
+		// sessions written before suspended was a status of its own stayed active
+		if s.status == flows.SessionStatusActive {
+			s.status = flows.SessionStatusSuspended
 		}
 	}
 

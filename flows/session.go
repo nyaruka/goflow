@@ -27,6 +27,9 @@ const (
 	// SessionStatusWaiting represents a session which is waiting for something from the caller
 	SessionStatusWaiting SessionStatus = "waiting"
 
+	// SessionStatusSuspended represents a session which is mid-sprint at a service request for the caller to make
+	SessionStatusSuspended SessionStatus = "suspended"
+
 	// SessionStatusFailed represents a session that encountered an unrecoverable error
 	SessionStatusFailed SessionStatus = "failed"
 

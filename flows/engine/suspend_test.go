@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -118,7 +119,7 @@ func TestSuspendAtRequest(t *testing.T) {
 	// the sprint ends at the request, after the actions before it
 	sa, session, sprint1 := newSuspended([]byte(requestsAssets))
 
-	assert.Equal(t, flows.SessionStatusActive, session.Status())
+	assert.Equal(t, flows.SessionStatusSuspended, session.Status())
 	assert.Equal(t, core.RunStatusActive, session.Runs()[0].Status())
 	assert.Equal(t, []string{"run_started", "msg_created"}, eventTypes(sprint1))
 
@@ -138,13 +139,24 @@ func TestSuspendAtRequest(t *testing.T) {
 
 	// the session can be stored while the request is made elsewhere
 	session = reloadSession(t, session, sa)
+	assert.Equal(t, flows.SessionStatusSuspended, session.Status())
 	assert.Equal(t, pending.UUID, session.PendingRequest().UUID)
+
+	// and one stored as active, as suspended sessions were before they had a status of their own, is read as suspended
+	legacyJSON, err := jsonx.Marshal(session)
+	require.NoError(t, err)
+	require.Contains(t, string(legacyJSON), `"status":"suspended"`)
+	legacyJSON = bytes.Replace(legacyJSON, []byte(`"status":"suspended"`), []byte(`"status":"active"`), 1)
+	legacy, err := session.Engine().ReadSession(sa, legacyJSON, session.Environment(), session.Contact(), nil, assets.PanicOnMissing)
+	require.NoError(t, err)
+	assert.Equal(t, flows.SessionStatusSuspended, legacy.Status())
 
 	response := flows.DoRequest(ctx, session.Engine().Services(), sa, session.PendingRequest().Request)
 
 	// a response to a different request is rejected without changing the session
 	_, err = session.Respond(ctx, "0197b335-6ded-79a4-95a6-3af85b57f108", response)
 	assert.Equal(t, engine.ErrorRespondNotPending, err.(*engine.Error).Code())
+	assert.Equal(t, flows.SessionStatusSuspended, session.Status())
 	assert.Equal(t, pending.UUID, session.PendingRequest().UUID)
 
 	// the response continues the sprint, from the action which made the request
